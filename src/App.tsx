@@ -249,9 +249,14 @@ export default function App() {
   };
 
   const handleSignOut = () => {
-    setUser(null);
     setToken(null);
-    if (currentScreen === 'history') setCurrentScreen('hero');
+    // The next person on this browser must not see this account's documents.
+    try {
+      [LAST_DOCS_KEY, LAST_GRAPH_KEY, 'doxentra_open_packet'].forEach(key => sessionStorage.removeItem(key));
+    } catch {
+      /* storage unavailable */
+    }
+    window.location.reload();
   };
 
   const renderScreen = () => {
