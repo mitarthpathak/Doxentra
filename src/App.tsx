@@ -264,7 +264,7 @@ export default function App() {
       case 'packets':
         return maskPii ? <div className="max-w-xl mx-auto py-24 px-6 text-center space-y-4"><h2 className="text-2xl font-bold">Packet review is hidden while personal data is masked</h2><p className="text-sm text-on-surface-variant">The case view includes source pages, values and reviewer findings.</p><button onClick={() => setMaskPii(false)} className="px-5 py-2.5 bg-primary text-white rounded-full text-sm font-bold">Show packet details</button></div>
           : <PacketScreen onOpenDocument={(id, fieldKey = null, quote = null, page = null) =>
-              { void openDocumentById(id, fieldKey, !fieldKey && quote ? { page, quote, label: 'Policy source' } : null); }} />;
+              openDocumentById(id, fieldKey, !fieldKey && quote ? { page, quote, label: 'Policy source' } : null)} />;
       case 'hero':
         return <HeroScreen
           onStartJourney={() => setCurrentScreen('upload')}
