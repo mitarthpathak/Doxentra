@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { TEST_FONT } from './helpers/testFont.js';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
@@ -38,7 +39,7 @@ const upload = async (bytes, name = 'default.png', mimeType = 'image/png', extra
 };
 const image = () => {
   const canvas = createCanvas(1100, 400); const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1100, 400); ctx.fillStyle = '#000'; ctx.font = '38px Arial';
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1100, 400); ctx.fillStyle = '#000'; ctx.font = `38px ${TEST_FONT}`;
   text.split('\n').forEach((line, i) => ctx.fillText(line, 30, 65 + i * 85));
   return canvas.toBuffer('image/png');
 };

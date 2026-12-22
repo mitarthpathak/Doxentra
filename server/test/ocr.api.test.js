@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { TEST_FONT } from './helpers/testFont.js';
 import assert from 'node:assert/strict';
 import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
@@ -28,7 +29,7 @@ const request = async (path, init = {}) => {
 };
 const image = () => {
   const canvas = createCanvas(1000, 380); const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1000, 380); ctx.fillStyle = '#000'; ctx.font = '38px Arial';
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1000, 380); ctx.fillStyle = '#000'; ctx.font = `38px ${TEST_FONT}`;
   ['TAX INVOICE', 'Invoice number: LOCAL-987', 'Seller name: Demo Co', 'Total: INR 500'].forEach((line, i) => ctx.fillText(line, 30, 65 + i * 80));
   return canvas.toBuffer('image/png');
 };

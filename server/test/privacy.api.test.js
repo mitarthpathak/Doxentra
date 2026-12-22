@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { TEST_FONT } from './helpers/testFont.js';
 import assert from 'node:assert/strict';
 import { makePdf, makePng } from './helpers/files.js';
 import { createCanvas } from '@napi-rs/canvas';
@@ -32,7 +33,7 @@ test('offline roadmap image supports extraction, source text, questions, maps, s
   const canvas = createCanvas(1200, 420);
   const context = canvas.getContext('2d');
   context.fillStyle = '#fff'; context.fillRect(0, 0, 1200, 420);
-  context.fillStyle = '#000'; context.font = '36px Arial';
+  context.fillStyle = '#000'; context.font = `36px ${TEST_FONT}`;
   ['Cloud + Security', 'MONTH 1: Linux + Networking', 'Linux CLI + bash; curl, dig, ss, tcpdump, nmap', 'MONTH 2: Cloud fundamentals']
     .forEach((line, i) => context.fillText(line, 30, 65 + i * 85));
   const response = await upload(canvas.toBuffer('image/png'), 'roadmap.png', 'image/png');
@@ -121,7 +122,7 @@ test('privacy combines selectable and scanned pages in a mixed PDF', async () =>
   const canvas = createCanvas(900, 180);
   const context = canvas.getContext('2d');
   context.fillStyle = 'white'; context.fillRect(0, 0, 900, 180);
-  context.fillStyle = 'black'; context.font = 'bold 52px Arial';
+  context.fillStyle = 'black'; context.font = `bold 52px ${TEST_FONT}`;
   context.fillText('TOTAL INR 500', 25, 110);
   const image = await pdf.embedPng(canvas.toBuffer('image/png'));
   const scanned = pdf.addPage([900, 180]);
