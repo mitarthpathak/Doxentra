@@ -69,54 +69,13 @@
   src: url(/fonts/aaf352f017a5007b.woff2) format('truetype');
 }
 
+/* Only the icons the app uses; built by scripts/subset_icons.py. */
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-style: normal;
-  font-weight: 100;
-  font-display: swap;
-  src: url(/fonts/e947876bde21a2ee.woff2) format('truetype');
-}
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 200;
-  font-display: swap;
-  src: url(/fonts/0a891f495b4ebfc1.woff2) format('truetype');
-}
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 300;
-  font-display: swap;
-  src: url(/fonts/aa9b57d2aa2e9193.woff2) format('truetype');
-}
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url(/fonts/1fd6f9b825b8a510.woff2) format('truetype');
-}
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url(/fonts/5da06d31f29eda38.woff2) format('truetype');
-}
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url(/fonts/9758617bfbf89534.woff2) format('truetype');
-}
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url(/fonts/f66e82394c5d8273.woff2) format('truetype');
+  font-weight: 100 700;
+  font-display: block;
+  src: url(/fonts/material-symbols-subset.woff2) format('woff2');
 }
 
 .material-symbols-outlined {
