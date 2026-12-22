@@ -1,6 +1,7 @@
 // Playwright is not a project dependency: use a local install, else the global one.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 export async function loadChromium() {
   try {
@@ -9,6 +10,17 @@ export async function loadChromium() {
     const globalRoot = execSync('npm root -g').toString().trim();
     return createRequire(`${globalRoot}/`)('playwright').chromium;
   }
+}
+
+/**
+ * Launch options shared by every browser check. DOXENTRA_BROWSER_EXECUTABLE
+ * points at an installed Chrome/Chromium when Playwright's own download is not
+ * available (CI images, sandboxes, Windows with only Chrome).
+ */
+export function launchOptions(extra = {}) {
+  const windowsChrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const executablePath = process.env.DOXENTRA_BROWSER_EXECUTABLE || (existsSync(windowsChrome) ? windowsChrome : undefined);
+  return { headless: true, ...(executablePath ? { executablePath } : {}), ...extra };
 }
 
 /**

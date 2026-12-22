@@ -4,11 +4,11 @@
 // and prints the share of changed pixels per screen. The top bar can be
 // excluded (default 64 px) because it gained the new navigation entries.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { loadChromium } from './lib/browser.mjs';
+import { launchOptions, loadChromium } from './lib/browser.mjs';
 
 const [a = 'docs/baseline', b = 'docs/current', ignoreTop = '64'] = process.argv.slice(2);
 const chromium = await loadChromium();
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const page = await browser.newPage();
 const rows = [];
 for (const name of readdirSync(a).filter(f => f.endsWith('.png') && !f.startsWith('diff-'))) {

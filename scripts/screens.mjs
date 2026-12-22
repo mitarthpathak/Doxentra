@@ -1,14 +1,14 @@
 // Captures screenshots of the existing screens for visual regression checks.
 // Usage: node scripts/screens.mjs <outDir>   (expects `npm start` running: web :5173, API :3001)
 import { mkdirSync, readFileSync } from 'node:fs';
-import { loadChromium } from './lib/browser.mjs';
+import { launchOptions, loadChromium } from './lib/browser.mjs';
 
 const chromium = await loadChromium();
 const out = process.argv[2] || 'docs/baseline';
 const WEB = process.env.WEB_URL || 'http://localhost:5173';
 mkdirSync(out, { recursive: true });
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const browser = await chromium.launch(launchOptions());
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('console', m => m.type() === 'error' && errors.push(m.text()));

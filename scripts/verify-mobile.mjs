@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadChromium, watchPage } from './lib/browser.mjs';
+import { launchOptions, loadChromium, watchPage } from './lib/browser.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
@@ -28,7 +28,7 @@ const sample = letter => {
 };
 
 const chromium = await loadChromium();
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const report = [];
 let step = 'start';
 

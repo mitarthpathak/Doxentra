@@ -3,7 +3,7 @@
 // Expects the web app on :5173 and an API on :3001 (scripts/mock-api.mjs without a key).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { loadChromium, watchPage } from './lib/browser.mjs';
+import { launchOptions, loadChromium, watchPage } from './lib/browser.mjs';
 
 const out = process.argv[2] || 'docs/screenshots';
 const files = process.argv.slice(3);
@@ -11,7 +11,7 @@ const WEB = process.env.WEB_URL || 'http://localhost:5173';
 mkdirSync(out, { recursive: true });
 
 const chromium = await loadChromium();
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
 let step = 'start';
