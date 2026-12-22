@@ -111,7 +111,7 @@ export function StatusPanel({ uploads }: { uploads: UploadStatus[] }) {
             {!failed && !completed && <p className="text-[11px] text-on-surface-variant mt-3" data-testid="upload-current-detail">{UPLOAD_STEPS[step].detail}</p>}
             {upload.cached && <p className="text-xs text-primary mt-3">Loaded a saved analysis; AI processing was skipped.</p>}
             {upload.lastError && !completed && <p className="text-xs text-amber-700 dark:text-amber-300 mt-3 break-words">Previous attempt: {upload.lastError}</p>}
-            {failed && <p role="alert" className="text-xs text-red-600 dark:text-red-300 mt-3 break-words" data-testid="upload-stage-error">{upload.error || upload.subtext}</p>}
+            {failed && <p className="text-xs text-red-600 dark:text-red-300 mt-3 break-words" data-testid="upload-stage-error">{upload.error || upload.subtext}</p>}
           </motion.div>
         );
       })}
