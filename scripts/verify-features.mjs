@@ -110,7 +110,7 @@ if (sections.includes('entities')) {
   const red = await page.locator('[data-testid="mismatch-edge"][data-severity="error"]').count();
   check('conflicting values are joined by red edges', red === 2, `${red} red edges, conflicts: ${await page.getByTestId('graph-conflicts').innerText()}`);
   await shot('f6-entity-graph');
-  await page.getByTestId('graph-node').filter({ hasText: /^Date of birth: 14\/03\/2006$/ }).click();
+  await page.getByTestId('graph-node').filter({ hasText: /^Date of birth: 14\/03\/2006!?$/ }).click();
   const dialog = page.getByRole('dialog');
   check('a conflicting field explains the conflict', /Date of birth of Asha Verma differs/.test(await dialog.getByTestId('node-conflicts').innerText()));
   await shot('f6-entity-node');

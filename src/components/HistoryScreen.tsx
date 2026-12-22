@@ -104,7 +104,7 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
               layout
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
+              exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
               transition={{ delay: Math.min(idx, 10) * 0.05 }}
               whileHover={{ y: -5 }}
               className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-lg transition-shadow cursor-pointer group overflow-hidden relative"
@@ -230,13 +230,13 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
                       layout
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
+                      exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
                       transition={{ delay: Math.min(idx, 10) * 0.05 }}
                       whileHover={{ y: -5 }}
                       role="button"
                       tabIndex={0}
                       aria-label={`Open ${doc.title || doc.filename}`}
-                      onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), openDocument(doc.id))}
+                      onKeyDown={e => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), openDocument(doc.id))}
                       className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-lg transition-shadow cursor-pointer group overflow-hidden relative"
                       onClick={() => openDocument(doc.id)}
                       data-testid="document-card"

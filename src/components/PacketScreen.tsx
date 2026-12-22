@@ -10,7 +10,7 @@ type PacketDetail = PacketListItem & { documents: { id: string; filename: string
 
 const card = 'bg-surface-container-low rounded-[28px] border border-slate-200 dark:border-slate-700 p-5 md:p-7 shadow-sm';
 
-export function PacketScreen({ onOpenDocument }: { onOpenDocument: (id: string, fieldKey?: string | null, quote?: string | null, page?: number | null) => void }) {
+export function PacketScreen({ onOpenDocument: openDocument }: { onOpenDocument: (id: string, fieldKey?: string | null, quote?: string | null, page?: number | null) => Promise<void> }) {
   const [docs, setDocs] = useState<DocumentSummary[]>([]);
   const [packets, setPackets] = useState<PacketListItem[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -69,6 +69,7 @@ export function PacketScreen({ onOpenDocument }: { onOpenDocument: (id: string, 
     sessionStorage.setItem('doxentra_open_packet', packet.id);
     try { await refreshDetail(packet.id); } catch (e: any) { setError(e.message); }
   };
+  const onOpenDocument = (...args: Parameters<typeof openDocument>) => { openDocument(...args).catch((e: Error) => setError(e.message)); };
   const openEvidence = (e?: Task['evidence']) => { if (e?.documentId) onOpenDocument(e.documentId, e.fieldKey, e.quote, e.page); };
   return <main className="max-w-6xl mx-auto px-4 py-8 space-y-6" data-testid="packet-screen">
     <header><p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">Institutional workflow</p><h2 className="text-3xl md:text-4xl font-headline font-bold">Packet review cockpit</h2><p className="text-sm text-on-surface-variant mt-2">Group uploaded documents, build a checklist from a circular, and review the highest priority findings.</p></header>

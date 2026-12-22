@@ -47,15 +47,15 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
   ];
 
   return (
-    <header className="fixed top-0 w-full z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)] flex justify-between items-center px-6 h-16 transition-colors duration-300">
+    <header className="fixed top-0 w-full z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)] flex justify-between items-center px-4 sm:px-6 h-16 transition-colors duration-300">
       <div className="flex items-center gap-3">
         <span className="material-symbols-outlined text-primary">hub</span>
         <h1 className="text-xl font-bold bg-gradient-to-br from-primary to-cyan-800 bg-clip-text text-transparent font-headline tracking-tight">
           Doxentra
         </h1>
       </div>
-      <div className="flex items-center gap-4 lg:gap-6">
-        <nav className="hidden md:flex items-center space-x-5 lg:space-x-8 text-sm font-medium">
+      <div className="flex items-center gap-2 sm:gap-4 xl:gap-6">
+        <nav className="hidden lg:flex items-center space-x-5 xl:space-x-8 text-sm font-medium">
           {navLinks.map(link => (
             <button
               key={link.key}
@@ -93,15 +93,15 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
               onClick={() => setShowDropdown(!showDropdown)}
               aria-label="Account menu"
               aria-expanded={showDropdown}
-              className="flex items-center gap-2.5 pl-1 pr-3 py-1 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
+              className="flex items-center gap-2.5 pl-1 pr-1 sm:pr-3 py-1 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
             >
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-xs font-bold">
                 {getInitials(user)}
               </div>
-              <span className="text-sm font-medium text-on-surface hidden sm:block md:hidden lg:block truncate max-w-[100px]">
+              <span className="text-sm font-medium text-on-surface hidden sm:block lg:hidden xl:block truncate max-w-[100px]">
                 {user.name || user.email.split('@')[0]}
               </span>
-              <span className="material-symbols-outlined text-slate-400 text-lg">
+              <span className="material-symbols-outlined max-sm:hidden! text-slate-400 text-lg">
                 {showDropdown ? 'expand_less' : 'expand_more'}
               </span>
             </button>
@@ -184,8 +184,8 @@ export function BottomNavBar({ currentScreen, onScreenChange, user }: { currentS
       <NavItem icon="description" label="Details" active={currentScreen === 'details'} onClick={() => onScreenChange('details')} />
       <NavItem icon="fact_check" label="Packets" active={currentScreen === 'packets'} onClick={() => onScreenChange('packets')} />
       {user && <NavItem icon="history" label="History" active={currentScreen === 'history'} onClick={() => onScreenChange('history')} />}
-      {/* From md up, Search is in the header */}
-      <NavItem icon="search" label="Search" active={currentScreen === 'search'} onClick={() => onScreenChange('search')} className="md:hidden" />
+      {/* From lg up, Search is in the header */}
+      <NavItem icon="search" label="Search" active={currentScreen === 'search'} onClick={() => onScreenChange('search')} className="lg:hidden" />
     </nav>
   );
 }
