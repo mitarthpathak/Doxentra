@@ -23,6 +23,7 @@ import translateRouter from './routes/translate.js';
 import jobsRouter from './routes/jobs.js';
 import askRouter from './routes/ask.js';
 import packetsRouter from './routes/packets.js';
+import insightsRouter from './routes/insights.js';
 
 // The generated module declares literal asset references for serverless
 // tracing. Development also works before the optional worker bundle is built.
@@ -70,6 +71,7 @@ app.use('/api', authRouter);
 app.use('/api', jobsRouter);
 app.use('/api', uploadRouter);
 app.use('/api', extractRouter);
+app.use('/api', insightsRouter); // before documents: /documents/export is not an id
 app.use('/api', documentsRouter);
 app.use('/api', searchRouter);
 app.use('/api', crossdocRouter);

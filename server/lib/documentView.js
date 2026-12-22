@@ -128,6 +128,21 @@ export function toCsv(doc, { redact = false } = {}) {
   return '\uFEFF' + [header, ...rows].map(r => header.map((_, i) => csvCell(r[i])).join(',')).join('\r\n') + '\r\n';
 }
 
+/** CSV of many documents: one row each, one column per field any of them has. */
+export function toCsvTable(docs, { redact = false } = {}) {
+  const views = docs.map(d => (redact ? redactDocument(toDocumentResponse(d)) : toDocumentResponse(d)));
+  const columns = new Map(); // field key → heading
+  for (const v of views) for (const f of v.fields) if (f.value != null && !columns.has(f.key)) columns.set(f.key, f.label || f.key);
+  const created = v => (v.createdAt ? new Date(v.createdAt).toISOString() : '');
+  const header = ['Filename', 'Type', 'Title', 'Uploaded', 'Confidence', 'Review', 'Errors', 'Warnings', ...columns.values()];
+  const rows = views.map(v => {
+    const values = new Map(v.fields.map(f => [f.key, f.value]));
+    return [v.filename, v.docTypeLabel || v.docType, v.title, created(v), v.overallConfidence, v.review.status, v.issueCounts.error, v.issueCounts.warning,
+      ...[...columns.keys()].map(key => values.get(key))];
+  });
+  return '\uFEFF' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
 /** JSON export: the full document without stored page text (redact: personal data masked). */
 export function toJsonExport(doc, { redact = false } = {}) {
   const { success, ...d } = redact ? redactDocument(toDocumentResponse(doc)) : toDocumentResponse(doc);
