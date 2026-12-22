@@ -15,7 +15,11 @@ import { applyFieldPolicy } from './fieldPolicy.js';
 
 // Below this the value is flagged for review.
 export const LOW_CONFIDENCE = 0.5;
-const GST_RATES = [0, 0.05, 0.12, 0.18, 0.28];
+// Rates since 22 September 2025 (5, 18, 40%), the ones they replaced (12, 28%),
+// and the special rates for precious metals and stones (0.25, 1.5, 3%).
+const GST_RATES = [0, 0.0025, 0.015, 0.03, 0.05, 0.12, 0.18, 0.28, 0.4];
+// GST state codes: 01-38, 97 (other territory) and 99 (centre jurisdiction).
+const isGstStateCode = code => (code >= 1 && code <= 38) || code === 97 || code === 99;
 // Dates that may legitimately lie in the future.
 const FUTURE_OK = new Set(['due_date', 'valid_until', 'expiry_date', 'deadline_date', 'effective_date']);
 // Typical minimum pass mark per subject (CBSE / most state boards).
@@ -39,7 +43,7 @@ export const RULES = [
   ['format.gstin', 'warning', 'format', 'A GSTIN that does not have the 15-character GSTIN shape.'],
   ['format.pincode', 'warning', 'format', 'A PIN code that is not 6 digits starting with 1-9.'],
   ['format.ifsc', 'warning', 'format', 'An IFSC code that is not 4 letters, 0 and 6 characters.'],
-  ['gstin.state_code', 'warning', 'format', 'A GSTIN whose first two digits are not a state code (01-38).'],
+  ['gstin.state_code', 'warning', 'format', 'A GSTIN whose first two digits are not a state code (01-38, 97 or 99).'],
   ['gstin.checksum', 'warning', 'format', 'A GSTIN whose last character does not match its mod-36 check character.'],
   ['gstin.pan_mismatch', 'warning', 'inconsistent', 'The PAN inside the seller GSTIN differs from the seller PAN shown.'],
   ['pan.holder_type', 'warning', 'format', 'A PAN whose 4th letter is not a valid holder type (P, C, H, F, A, T, B, L, J, G).'],
@@ -128,7 +132,7 @@ function formatIssues(extraction) {
       out.push(issue(`format.${f.format}`, 'warning', 'format', [f.key], `${f.label} "${f.value}" is not a valid ${f.format.toUpperCase()} format.`));
     } else if (f.format === 'gstin') {
       const state = Number(String(n).slice(0, 2));
-      if (state < 1 || state > 38) out.push(issue('gstin.state_code', 'warning', 'format', [f.key], `${f.label} "${f.value}" has an unknown state code (${String(n).slice(0, 2)}).`));
+      if (!isGstStateCode(state)) out.push(issue('gstin.state_code', 'warning', 'format', [f.key], `${f.label} "${f.value}" has an unknown state code (${String(n).slice(0, 2)}).`));
     }
     if (f.type === 'date') {
       const d = describeDate(f.value);
@@ -222,7 +226,7 @@ function invoiceIssues(extraction, { num, date, label }) {
     const base = subtotal - discount;
     const rate = base > 0 ? tax / base : 0;
     if (base > 0 && !GST_RATES.some(r => Math.abs(rate - r) < 0.005)) {
-      out.push(issue('invoice.gst_rate', 'info', 'inconsistent', ['tax_total'], `Tax is ${(rate * 100).toFixed(1)}% of the taxable value, which is not a standard GST rate (0, 5, 12, 18 or 28%).`));
+      out.push(issue('invoice.gst_rate', 'info', 'inconsistent', ['tax_total'], `Tax is ${(rate * 100).toFixed(1)}% of the taxable value, which is not a standard GST rate (0, 3, 5, 12, 18, 28 or 40%).`));
     }
   }
   const issued = date('invoice_date');

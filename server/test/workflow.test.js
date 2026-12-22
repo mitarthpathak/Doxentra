@@ -59,4 +59,10 @@ test('expiry threshold uses on or after and rejects an unsupported date', () => 
   const valid = doc('b', 'certificate', 'b.pdf', { valid_until: '01/01/2027' }, '2026-01-01');
   assert.equal(evaluatePolicy(rules, [expired])[0].status, 'mismatch');
   assert.equal(evaluatePolicy(rules, [valid])[0].status, 'met');
+  // One valid proof is enough, whichever order the documents were added in.
+  for (const packet of [[expired, valid], [valid, expired]]) {
+    const [result] = evaluatePolicy(rules, packet);
+    assert.equal(result.status, 'met');
+    assert.equal(result.evidence.documentId, 'b');
+  }
 });

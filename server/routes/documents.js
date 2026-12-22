@@ -1,6 +1,6 @@
 import express from 'express';
 import { analyzeDocument, buildFallbackGraph } from '../lib/ai.js';
-import { countFileReferences, deleteGraph, getDocument, listDocuments, updateDocument } from '../lib/db.js';
+import { countFileReferences, deleteGraph, getDocument, listDocuments, removeFromPackets, updateDocument } from '../lib/db.js';
 import { requireOwner } from '../lib/owner.js';
 import { deleteObject, getObject, signedReadUrl } from '../lib/storage.js';
 import { toCsv, toDocumentResponse, toDocumentSummary, toJsonExport } from '../lib/documentView.js';
@@ -99,6 +99,7 @@ router.post('/documents/:id/field-locations', requireOwner, locationLimiter, asy
 router.delete('/documents/:id', requireOwner, async (req, res) => {
   const doc = await getDocument(req.params.id, req.owner);
   if (!doc || !(await deleteGraph(req.params.id, req.owner))) return notFound(res);
+  await removeFromPackets(req.params.id, req.owner);
   // The original file goes too, unless another document (a cached copy) uses it.
   if (doc.file?.path && !(await countFileReferences(doc.file.path).catch(() => 1))) await deleteObject(doc.file);
   res.json({ success: true });

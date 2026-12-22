@@ -61,6 +61,11 @@ if (!uri) {
     await runAccountSuite(t, { base: `http://127.0.0.1:${server.address().port}/api` });
   });
 
+  test('cases (MongoDB backend)', async t => {
+    const { runPacketSuite } = await import('./helpers/packetSuite.js');
+    await runPacketSuite(t, { base: `http://127.0.0.1:${server.address().port}/api` });
+  });
+
   test('review and audit trail (MongoDB backend)', async () => {
     const assert = (await import('node:assert/strict')).default;
     const { readFileSync } = await import('node:fs');

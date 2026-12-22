@@ -197,6 +197,16 @@ export async function getDocument(id, user) {
   return memGraphsStore().find(g => String(g._id) === String(id) && g.extraction && memOwned(g, user)) || null;
 }
 
+/** Several of an owner's documents by id, in no particular order. */
+export async function getDocuments(ids, owner) {
+  if (useMongo()) {
+    return GraphModel.find({ $and: [{ _id: { $in: ids.filter(id => mongoose.isValidObjectId(id)) } }, ownerFilter(owner), hasExtraction] })
+      .select('-extraction.rawTextByPage').lean();
+  }
+  const wanted = new Set(ids.map(String));
+  return memGraphsStore().filter(g => wanted.has(String(g._id)) && g.extraction && memOwned(g, owner));
+}
+
 /** Add geometry only when the field still has the value used by the locator. */
 export async function saveFieldBoxes(id, owner, locations) {
   if (!locations.length) return;
@@ -242,8 +252,8 @@ export async function createPacket(owner, data) {
   return saved;
 }
 
-export async function listPackets(owner) {
-  if (useMongo()) return PacketModel.find(ownerFilter(owner)).sort({ updatedAt: -1 }).limit(100).lean();
+export async function listPackets(owner, limit = 100) {
+  if (useMongo()) return PacketModel.find(ownerFilter(owner)).sort({ updatedAt: -1 }).limit(limit).lean(); // 0: all
   return packetStore().filter(p => memOwned(p, owner)).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
@@ -259,6 +269,29 @@ export async function updatePacket(id, owner, patch) {
   if (!packet) return null;
   Object.assign(packet, clone(fields));
   return packet;
+}
+
+export async function deletePacket(id, owner) {
+  if (useMongo()) return mongoose.isValidObjectId(id) && (await PacketModel.deleteOne({ $and: [{ _id: id }, ownerFilter(owner)] })).deletedCount > 0;
+  const store = packetStore();
+  const index = store.findIndex(p => String(p._id) === String(id) && memOwned(p, owner));
+  if (index === -1) return false;
+  store.splice(index, 1);
+  return true;
+}
+
+/** Take a deleted document out of the owner's cases. */
+export async function removeFromPackets(documentId, owner) {
+  const id = String(documentId);
+  if (useMongo()) {
+    await PacketModel.updateMany({ $and: [ownerFilter(owner), { documentIds: id }] }, { $pull: { documentIds: id } });
+    await PacketModel.updateMany({ $and: [ownerFilter(owner), { policyId: id }] }, { $set: { policyId: null } });
+    return;
+  }
+  for (const packet of packetStore().filter(p => memOwned(p, owner))) {
+    packet.documentIds = packet.documentIds.filter(x => x !== id);
+    if (packet.policyId === id) packet.policyId = null;
+  }
 }
 
 /**

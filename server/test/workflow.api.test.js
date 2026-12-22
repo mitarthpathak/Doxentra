@@ -43,3 +43,8 @@ test('policy build, packet checks and twin decision are owner scoped and audited
   assert.equal(reviewed.status, 200);
   assert.equal((await reviewed.json()).document.audit.at(-1).action, 'twin_needs_review');
 });
+
+test('cases (in-memory backend)', async t => {
+  const { runPacketSuite } = await import('./helpers/packetSuite.js');
+  await runPacketSuite(t, { base });
+});

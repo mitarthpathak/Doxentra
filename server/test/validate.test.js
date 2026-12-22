@@ -237,3 +237,14 @@ test('most required fields missing suggests the wrong document type', () => {
   assert.equal(hint?.rule, 'type.required_mostly_missing');
   assert.ok(!find(run(marksheetDoc()), /check that the document type/));
 });
+
+test('invoice: GST 2.0 rates and special state codes are accepted, odd ones are not', () => {
+  const taxed = rate => run(invoiceDoc({ total: `Rs. ${1000 * (1 + rate)}`, fields: [
+    { key: 'subtotal', value: 'Rs. 1,000.00', confidence: 0.9 }, { key: 'tax_total', value: `Rs. ${1000 * rate}`, confidence: 0.9 },
+    { key: 'cgst', value: `Rs. ${500 * rate}`, confidence: 0.9 }, { key: 'sgst', value: `Rs. ${500 * rate}`, confidence: 0.9 }] }));
+  for (const rate of [0.03, 0.05, 0.18, 0.28, 0.4]) assert.equal(taxed(rate).some(i => i.rule === 'invoice.gst_rate'), false, String(rate));
+  for (const rate of [0.08, 0.22, 0.35]) assert.equal(taxed(rate).some(i => i.rule === 'invoice.gst_rate'), true, String(rate));
+  const state = code => run(invoiceDoc({ gstin: `${code}AAPFU0939F1ZV` })).some(i => i.rule === 'gstin.state_code');
+  for (const code of ['07', '38', '97', '99']) assert.equal(state(code), false, code);
+  for (const code of ['00', '39', '98']) assert.equal(state(code), true, code);
+});

@@ -101,7 +101,7 @@ router.post('/auth/logout-all', requireAuth, async (req, res) => {
 
 /** GET /api/account/export: everything stored for this account or guest workspace, as one JSON file. */
 router.get('/account/export', requireOwner, exportLimiter, async (req, res) => {
-  const [records, packets] = await Promise.all([listAllRecords(req.owner), listPackets(req.owner)]);
+  const [records, packets] = await Promise.all([listAllRecords(req.owner), listPackets(req.owner, 0)]);
   res.set('Content-Disposition', 'attachment; filename="doxentra-data.json"');
   res.json({
     exportedAt: new Date().toISOString(),
