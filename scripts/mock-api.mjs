@@ -15,6 +15,11 @@ process.env.VERCEL = '1'; // do not auto-listen; we listen below
 if (process.env.MOCK_MONGO_URI) process.env.MONGO_URI = process.env.MOCK_MONGO_URI;
 else process.env.MONGO_URI = '';
 process.env.GEMINI_API_KEY = '';
+process.env.GROQ_API_KEY = '';
+// server/.env must not switch the mock back to the real services.
+for (let i = 1; i <= 9; i++) process.env[`GEMINI_API_KEY_${i}`] = '';
+// The fixtures are answers of the one-call pipeline.
+process.env.DOXENTRA_ANALYSIS_PIPELINE ||= 'legacy';
 process.env.AUTH_SECRET ||= 'local-mock-secret';
 
 // MOCK_SUPABASE=1 also starts a local stand-in for Supabase Storage (port 54321),
@@ -26,7 +31,7 @@ if (process.env.MOCK_SUPABASE) {
   process.env.SUPABASE_SERVICE_ROLE_KEY = sb.serviceKey;
   console.log('Fake Supabase Storage on http://localhost:54321');
 } else {
-  delete process.env.SUPABASE_URL;
+  process.env.SUPABASE_URL = '';
 }
 const { default: app } = await import(path.join(root, 'server/index.js'));
 const { setGeminiClient } = await import(path.join(root, 'server/lib/ai.js'));
@@ -66,15 +71,16 @@ if (process.env.MOCK_AI !== 'off') {
         if (prompt.startsWith('TRANSLATION TASK')) {
           // Translations: canned answers (translate-*.json) by the source text; others fall back to transliteration.
           const t = fixtures.find(f => f.name.startsWith('translate-') && new RegExp(f.json._match, 'i').test(prompt));
-          if (!t) throw Object.assign(new Error('mock: translation not mocked'), { status: 403 });
+          if (!t) throw Object.assign(new Error('mock: translation not mocked'), { status: 400 });
           await new Promise(r => setTimeout(r, 600));
           const { _match, ...answer } = t.json;
           console.log(`[mock] ${model} -> ${t.name}`);
           return { text: JSON.stringify(answer), modelVersion: `${model} (mock)` };
         }
+        if (prompt.startsWith('Locate the following')) return { text: '{"locations":[]}', modelVersion: `${model} (mock)` };
         if (!parts.some(p => /DOCUMENT TEXT|ocrText|document-intelligence/.test(p.text || ''))) {
           // Concept-map prompt: let the caller fall back to the keyword map.
-          throw Object.assign(new Error('mock: concept map not mocked'), { status: 403 });
+          throw Object.assign(new Error('mock: concept map not mocked'), { status: 400 });
         }
         const f = pick(parts);
         await new Promise(r => setTimeout(r, 600));

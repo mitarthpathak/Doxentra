@@ -23,8 +23,7 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
 let step = 'start';
-// With the AI off, the scan upload is expected to answer 422 (which the browser logs).
-const problems = watchPage(page, () => `(${step})`, PART === 'ai-off' ? [/status of 422/] : []);
+const problems = watchPage(page, () => `(${step})`);
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok: Boolean(ok), detail });
@@ -61,9 +60,9 @@ if (PART === 'ai-off') {
   check('AI off: still shows type, fields and issues', (await page.getByTestId('field-row').count()) > 0 && await page.getByTestId('issues-panel').isVisible());
   await shot('09-ai-unavailable-basic-extraction');
   await upload([asUpload(sample('e'))]);
-  const alert = page.getByRole('alert');
-  await alert.waitFor({ timeout: 30_000 });
-  check('AI off: scans get a clear message', /needs OCR and the AI service is not configured/.test(await alert.innerText()), await alert.innerText());
+  const scan = page.getByTestId('document-screen');
+  await scan.waitFor({ timeout: 60_000 });
+  check('AI off: scans are read with local OCR', /Local OCR read the document/.test(await scan.innerText()) && (await page.getByTestId('field-row').count()) > 0);
   await shot('09-ai-unavailable-scan-message', false);
 } else {
   // 1. Sign up and log in through the auth modal.
