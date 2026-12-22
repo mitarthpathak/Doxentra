@@ -14,7 +14,7 @@ export const SCREEN_TITLES: Record<Screen, string> = {
  */
 export function parseRoute(hash: string): Route {
   const [name = '', id] = hash.replace(/^#\/?/, '').split('/');
-  const screen = name in SCREEN_TITLES ? (name as Screen) : 'hero';
+  const screen = Object.hasOwn(SCREEN_TITLES, name) ? (name as Screen) : 'hero';
   let documentId: string | null = null;
   try {
     documentId = screen === 'document' && id ? decodeURIComponent(id) : null;

@@ -34,6 +34,11 @@ try {
     }
   };
 
+  // An unknown address shows the home page.
+  await page.goto(`${WEB}/#/constructor`);
+  await page.reload();
+  await page.locator('header nav button[aria-current="page"]', { hasText: /^Home$/ }).waitFor();
+
   // Empty workspace, then documents without an account.
   await page.goto(`${WEB}/#/insights`);
   await page.getByText('Insights appear here once you upload documents.').waitFor();

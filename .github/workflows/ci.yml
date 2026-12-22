@@ -51,6 +51,10 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Chrome comes with the runner, so no browser is downloaded.
+      DOXENTRA_BROWSER_EXECUTABLE: /usr/bin/google-chrome
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +65,6 @@ jobs:
             package-lock.json
             server/package-lock.json
       - run: npm ci && npm ci --prefix server
-      - run: npx playwright install --with-deps chromium
       - name: Start the mock API and the web app
         run: |
           node scripts/mock-api.mjs > api.log 2>&1 &
