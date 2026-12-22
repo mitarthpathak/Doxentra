@@ -112,7 +112,7 @@ export function SearchScreen({ user, onSignInClick, onOpenHit, mode, onModeChang
               onClick={() => onModeChange(key)}
               className={cn(
                 'flex items-center gap-2 px-4 py-2 rounded-full text-[10px] font-bold uppercase transition-colors',
-                mode === key ? 'bg-primary text-white' : 'bg-primary/10 text-primary hover:bg-primary/20'
+                mode === key ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary hover:bg-primary/20'
               )}
               data-testid={`mode-${key}`}
             >

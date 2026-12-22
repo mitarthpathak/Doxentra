@@ -72,7 +72,7 @@ export function FieldReview({ doc, field, onChange }: { doc: DocumentResult; fie
             className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-base lg:text-sm text-on-surface placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
           />
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={busy} className={cn(pill, 'bg-primary text-white hover:opacity-90')} data-testid="review-save">
+            <button type="submit" disabled={busy} className={cn(pill, 'bg-primary text-on-primary hover:opacity-90')} data-testid="review-save">
               <span className="material-symbols-outlined text-sm">save</span>
               {busy ? 'Saving…' : 'Save correction'}
             </button>

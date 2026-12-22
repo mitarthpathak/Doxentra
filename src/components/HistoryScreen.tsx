@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
-import { apiFetch } from '../lib/api';
+import { apiFetch, DOC_TYPE_OPTIONS, downloadFile } from '../lib/api';
 import { ConfidenceChip } from './DocumentScreen';
+import { LibraryHeader } from './LibraryHeader';
 import type { DocumentSummary, SavedGraph, User } from '../types';
 
 const categoryColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -13,27 +14,34 @@ const categoryColors: Record<string, { bg: string; text: string; border: string 
 };
 const getCategoryStyle = (cat: string) => categoryColors[cat] || categoryColors.default;
 
+const PAGE_SIZE = 30;
+
 interface HistoryScreenProps {
   onLoadGraph: (graph: SavedGraph) => void;
   onOpenDocument: (id: string) => Promise<void>;
   onSearchClick: () => void;
   user: User | null;
   onSignInClick: () => void;
+  onShowInsights: () => void;
+  onManageData: () => void;
+  onDocumentDeleted: (id: string) => void;
+  masked: boolean;
 }
 
-export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user, onSignInClick }: HistoryScreenProps) {
+export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user, onSignInClick, onShowInsights, onManageData, onDocumentDeleted, masked }: HistoryScreenProps) {
   const [graphs, setGraphs] = useState<SavedGraph[]>([]);
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const [type, setType] = useState('');
+  const [openOnly, setOpenOnly] = useState(false);
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -49,7 +57,27 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
       .catch(err => !cancelled && setError(err.message || 'Failed to fetch saved graphs'))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user?.id]);
+
+  const visible = useMemo(() => {
+    const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+    return documents.filter(d => (!type || d.docType === type) && (!openOnly || d.reviewStatus !== 'approved') &&
+      words.every(w => `${d.title} ${d.filename} ${d.docTypeLabel}`.toLowerCase().includes(w)));
+  }, [documents, filter, type, openOnly]);
+  useEffect(() => setShown(PAGE_SIZE), [filter, type, openOnly]);
+
+  const exportAll = async (format: 'csv' | 'json') => {
+    setExporting(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ format, ...(type ? { type } : {}), ...(masked ? { redact: '1' } : {}) });
+      await downloadFile(`/documents/export?${params}`, `doxentra-${type || 'documents'}${masked ? '-redacted' : ''}.${format}`);
+    } catch (err: any) {
+      setError(err.message || 'Could not export the documents.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -74,6 +102,7 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
       setDocuments(prev => prev.filter(d => d.id !== id));
       // A document with a concept map is one record: remove its map too.
       setGraphs(prev => prev.filter(g => g._id !== id));
+      onDocumentDeleted(id);
     } catch (err: any) {
       setError(err.message || 'Could not delete the document.');
     } finally {
@@ -108,13 +137,17 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
               transition={{ delay: Math.min(idx, 10) * 0.05 }}
               whileHover={{ y: -5 }}
               className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-lg transition-shadow cursor-pointer group overflow-hidden relative"
+              role="button"
+              tabIndex={0}
+              aria-label={`Open concept map ${item.metadata?.title || item.filename || ''}`}
+              onKeyDown={e => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onLoadGraph(item))}
               onClick={() => onLoadGraph(item)}
               data-testid="history-card"
             >
               <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-secondary to-tertiary opacity-0 group-hover:opacity-100 transition-opacity" />
 
               <div className="flex justify-between items-start mb-5">
-                <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors">
+                <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
                   <span className="material-symbols-outlined">picture_as_pdf</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -187,26 +220,22 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
 
   return (
     <div className="space-y-10 py-8">
-      <div className="max-w-xl">
-        <h2 className="text-4xl md:text-5xl font-headline font-bold mb-4">Saved Networks</h2>
-        <p className="text-on-surface-variant leading-relaxed">
-          Every PDF you analyze while signed in is saved here. Click a card to open its knowledge graph again.
-        </p>
-      </div>
+      <LibraryHeader active="history" onSwitch={onShowInsights} description="Every document you upload and every concept map built from it is kept here. Open a card to continue where you left off.">
+        {!user && (
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
+            These documents belong to this browser. <button onClick={onSignInClick} className="text-primary font-bold hover:underline">Sign in</button> to keep them in your account, or <button onClick={onManageData} className="text-primary font-bold hover:underline">manage this data</button>.
+          </p>
+        )}
+      </LibraryHeader>
 
-      {!user ? (
-        <div className="text-center py-20 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
-          <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">lock</span>
-          <p className="text-slate-500 font-medium mb-4">Sign in to view your saved graphs.</p>
-          <button onClick={onSignInClick} className="px-5 py-2.5 bg-primary text-white text-sm font-bold rounded-xl hover:opacity-90">Sign In</button>
+      {error && (
+        <div role="alert" className="bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-300 p-4 rounded-2xl border border-red-100 dark:border-red-900/60 text-sm text-center">
+          {error}
         </div>
-      ) : loading ? (
+      )}
+      {loading ? (
         <div className="flex justify-center py-20">
           <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      ) : error ? (
-        <div role="alert" className="bg-red-50 dark:bg-red-950/40 text-red-500 dark:text-red-300 p-6 rounded-2xl border border-red-100 dark:border-red-900/60 text-center">
-          {error}
         </div>
       ) : documents.length > 0 || graphs.length > 0 ? (
         <div className="space-y-12">
@@ -222,9 +251,33 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
                   Search
                 </button>
               </div>
+              <div className="flex flex-wrap items-center gap-2" data-testid="library-filters">
+                <input
+                  type="search"
+                  value={filter}
+                  onChange={e => setFilter(e.target.value)}
+                  placeholder="Filter by title or file name"
+                  aria-label="Filter documents"
+                  className="flex-1 min-w-48 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-base sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                />
+                <select value={type} onChange={e => setType(e.target.value)} aria-label="Document type" className="px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
+                  <option value="">All types</option>
+                  {DOC_TYPE_OPTIONS.filter(o => documents.some(d => d.docType === o.id)).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+                <button type="button" aria-pressed={openOnly} onClick={() => setOpenOnly(v => !v)} className={cn('px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors', openOnly ? 'bg-primary text-on-primary border-primary' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-primary/40')}>Not approved</button>
+                <span className="flex gap-2 sm:ml-auto" role="group" aria-label={`Export ${type ? 'these' : 'all'} documents`}>
+                  {(['csv', 'json'] as const).map(format => (
+                    <button key={format} type="button" disabled={exporting} onClick={() => exportAll(format)} title={format === 'csv' ? 'One row per document, one column per field' : 'The full extraction of every document'}
+                      className="flex items-center gap-1.5 px-3 py-2.5 bg-primary/10 rounded-xl text-xs text-primary font-bold hover:bg-primary/20 disabled:opacity-50 transition-colors">
+                      <span aria-hidden="true" className="material-symbols-outlined text-sm">download</span>All as {format.toUpperCase()}
+                    </button>
+                  ))}
+                </span>
+              </div>
+              {visible.length === 0 && <p role="status" className="text-sm text-on-surface-variant py-8 text-center">No documents match these filters.</p>}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <AnimatePresence>
-                  {documents.map((doc, idx) => (
+                  {visible.slice(0, shown).map((doc, idx) => (
                     <motion.div
                       key={doc.id}
                       layout
@@ -244,7 +297,7 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
                       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-secondary to-tertiary opacity-0 group-hover:opacity-100 transition-opacity" />
 
                       <div className="flex justify-between items-start mb-5">
-                        <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors">
+                        <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
                           <span className="material-symbols-outlined">{doc.mimeType?.startsWith('image/') ? 'image' : 'plagiarism'}</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -306,6 +359,11 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
                   ))}
                 </AnimatePresence>
               </div>
+              {visible.length > shown && (
+                <div className="text-center">
+                  <button type="button" onClick={() => setShown(n => n + PAGE_SIZE)} className="px-5 py-2.5 bg-primary/10 text-primary rounded-full text-xs font-bold hover:bg-primary/20">Show more ({visible.length - shown} left)</button>
+                </div>
+              )}
             </section>
           )}
           {graphs.length > 0 && (documents.length > 0 ? (
@@ -318,7 +376,7 @@ export function HistoryScreen({ onLoadGraph, onOpenDocument, onSearchClick, user
       ) : (
         <div className="text-center py-20 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
           <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">folder_open</span>
-          <p className="text-slate-500 font-medium">No saved graphs yet. Upload a PDF to create your first one.</p>
+          <p className="text-slate-500 font-medium">Nothing saved yet. Upload a document to start your library.</p>
         </div>
       )}
     </div>

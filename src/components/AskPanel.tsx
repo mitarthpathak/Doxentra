@@ -60,7 +60,7 @@ function CitationCard({ c, onOpen, highlighted }: { c: AskCitation; onOpen: () =
     >
       <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-white text-[9px] font-black shrink-0">{c.n}</span>
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-on-primary text-[9px] font-black shrink-0">{c.n}</span>
           <p className="text-[11px] font-bold text-primary max-md:line-clamp-2 max-md:break-words md:truncate">{c.title}</p>
           <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 rounded-full text-[9px] font-black text-slate-500 uppercase tracking-widest border border-slate-200 dark:border-slate-700 shrink-0">{c.docTypeLabel}</span>
         </div>
@@ -202,7 +202,7 @@ export function AskPanel({ turns, setTurns, scopeId, setScopeId, onOpenCitation 
           <button
             type="submit"
             disabled={busy || !question.trim()}
-            className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-primary text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
             data-testid="ask-send"
           >
             <span className="material-symbols-outlined text-lg">{busy ? 'hourglass_top' : 'send'}</span>
@@ -235,7 +235,7 @@ export function AskPanel({ turns, setTurns, scopeId, setScopeId, onOpenCitation 
               <motion.div key={turn.id} ref={turn.id === lastQuestionId ? lastQuestionRef : undefined} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn('flex scroll-mt-20', turn.role === 'user' ? 'justify-end' : 'justify-start')}>
                 {turn.role === 'user' ? (
                   <div className="max-w-[85%] md:max-w-[70%]">
-                    <div className="bg-primary text-white rounded-3xl rounded-br-lg px-5 py-3 text-sm font-medium break-words">{turn.content}</div>
+                    <div className="bg-primary text-on-primary rounded-3xl rounded-br-lg px-5 py-3 text-sm font-medium break-words">{turn.content}</div>
                     {turn.scopeLabel && <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1 text-right truncate">{turn.scopeLabel}</p>}
                   </div>
                 ) : turn.pending ? (

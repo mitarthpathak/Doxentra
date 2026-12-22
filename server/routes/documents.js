@@ -57,9 +57,9 @@ router.get('/privacy/pii-kinds', (_req, res) => res.json({ success: true, kinds:
 /** GET /api/validation/rules: every validation rule (id, severity, type, description). */
 router.get('/validation/rules', (_req, res) => res.json({ success: true, rules: RULES }));
 
-// Saved document extractions of the signed-in user.
+// Saved document extractions of the account or guest workspace.
 router.get('/documents', requireOwner, async (req, res) => {
-  const docs = await listDocuments(req.owner);
+  const docs = await listDocuments(req.owner, 500);
   res.json({ success: true, documents: docs.map(toDocumentSummary) });
 });
 

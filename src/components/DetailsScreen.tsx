@@ -4,7 +4,7 @@ import { cn } from '../lib/utils';
 import { ScrollQuiz } from './ScrollQuiz';
 import { DocumentCheckSummary } from './DocumentCheckSummary';
 import type { GraphData } from '../types';
-import type { Screen } from '../App';
+import type { Screen } from '../lib/router';
 
 // ─── Helper: build a dynamic roadmap from graph nodes ───────────────
 function buildDynamicRoadmap(data: any) {
@@ -375,7 +375,7 @@ function RelatedModule({ icon, title, desc, large = false }: { icon: string; tit
       large ? 'p-4 sm:p-6 bg-slate-50 dark:bg-slate-700 border border-slate-100 hover:border-primary/30' : 'p-3 sm:p-4 hover:bg-surface-container-high'
     )}>
       <div className={cn(
-        'bg-surface-container-highest rounded-xl flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shrink-0',
+        'bg-surface-container-highest rounded-xl flex items-center justify-center group-hover:bg-primary group-hover:text-on-primary transition-all shrink-0',
         large ? 'w-12 h-12 sm:w-16 sm:h-16 shadow-sm' : 'w-10 h-10'
       )}>
         <span className={cn('material-symbols-outlined', large ? 'text-2xl' : 'text-sm')}>{icon}</span>

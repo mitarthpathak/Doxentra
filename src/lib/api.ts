@@ -88,7 +88,7 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
 
   if (!res.ok || !data || data.success === false) {
     const fallback =
-      res.status === 413 ? 'File is too large. Maximum size is 4 MB.' :
+      res.status === 413 ? 'This file is too large to upload.' :
       res.status === 504 ? 'The server took too long to respond. Please try again.' :
       res.status === 429 ? 'Too many requests. Please wait a moment and try again.' :
       `Request failed (${res.status}). Please try again.`;
@@ -232,4 +232,37 @@ export async function exportDocument(doc: DocumentResult, format: 'json' | 'csv'
   }
   const base = doc.filename.replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_') || 'document';
   saveBlob(await res.blob(), `${base}-${redact ? 'redacted' : 'extraction'}.${format}`);
+}
+
+// ─── Account and workspace ──────────────────────────────────────────
+export async function updateProfile(patch: { name?: string; phone?: string; age?: number }) {
+  return (await apiFetch<{ user: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(patch) })).user;
+}
+
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const data = await apiFetch<{ token: string }>('/auth/password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+  setToken(data.token);
+}
+
+export async function signOutOtherDevices() {
+  const data = await apiFetch<{ token: string }>('/auth/logout-all', { method: 'POST' });
+  setToken(data.token);
+}
+
+export const deleteAccount = (password: string) => apiFetch('/account', { method: 'DELETE', body: JSON.stringify({ password }) });
+export const clearGuestWorkspace = () => apiFetch('/workspace', { method: 'DELETE', body: JSON.stringify({ confirm: true }) });
+
+/** Download an API response as a file, with the API's own message when it fails. */
+export async function downloadFile(path: string, filename: string) {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { headers: authHeaders() });
+  } catch {
+    throw new ApiError('Could not reach the server. Check your internet connection and try again.', 0);
+  }
+  if (!res.ok) {
+    const message = await res.json().then(d => d.error, () => null);
+    throw new ApiError(message || `Download failed (${res.status}).`, res.status);
+  }
+  saveBlob(await res.blob(), filename);
 }

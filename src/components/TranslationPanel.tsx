@@ -81,7 +81,7 @@ export function TranslationPanel({ translation, onClose }: { translation: Docume
                 onClick={() => setOpenPage(openPage === p.page ? null : p.page)}
                 className={cn(
                   'px-3 py-3 lg:py-1.5 rounded-full text-[10px] font-bold uppercase transition-colors',
-                  openPage === p.page ? 'bg-primary text-white' : 'bg-primary/10 text-primary hover:bg-primary/20'
+                  openPage === p.page ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary hover:bg-primary/20'
                 )}
               >
                 Page {p.page} text

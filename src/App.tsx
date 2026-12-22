@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { TopAppBar, BottomNavBar } from './components/Navigation';
 import { AuthModal } from './components/AuthModal';
@@ -6,19 +6,37 @@ import { UploadZone, type ExtractedUpload } from './components/UploadZone';
 import { StatusPanel } from './components/StatusPanel';
 import { ConceptCard } from './components/ConceptCard';
 import { HeroScreen } from './components/HeroScreen';
-import { GraphScreen } from './components/GraphScreen';
-import { DetailsScreen } from './components/DetailsScreen';
-import { HistoryScreen } from './components/HistoryScreen';
-import { DocumentScreen } from './components/DocumentScreen';
-import { PacketScreen } from './components/PacketScreen';
-import { SearchScreen, type SearchMode } from './components/SearchScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AccountDialog } from './components/AccountDialog';
+import { CommandPalette, screenCommands, type Command } from './components/CommandPalette';
+import type { SearchMode } from './components/SearchScreen';
 import { AskCitation, AskTurn, Concept, ConceptCategory, DocumentResult, GraphData, GraphMode, SavedGraph, SearchHit, SourceFocus, UploadStatus, User } from './types';
 import { ApiError, apiFetch, exportDocument, fetchCurrentUser, setToken, toGraphData } from './lib/api';
 import { cn } from './lib/utils';
+import { navigate, SCREEN_TITLES, useRoute, type Screen } from './lib/router';
+import { useTheme } from './lib/theme';
+import { switchProcessingMode, useProcessingBusy } from './lib/processingMode';
 import { ProcessingModeToggle } from './components/ProcessingModeToggle';
 import { applyDocumentFieldPolicy } from './lib/fieldPolicy';
 
-export type Screen = 'hero' | 'upload' | 'document' | 'graph' | 'details' | 'history' | 'search' | 'packets';
+// Home and Upload load with the app; the others when first opened (or when the browser is idle).
+const screens = {
+  graph: () => import('./components/GraphScreen'),
+  details: () => import('./components/DetailsScreen'),
+  history: () => import('./components/HistoryScreen'),
+  insights: () => import('./components/InsightsScreen'),
+  document: () => import('./components/DocumentScreen'),
+  packets: () => import('./components/PacketScreen'),
+  search: () => import('./components/SearchScreen'),
+};
+const GraphScreen = lazy(() => screens.graph().then(m => ({ default: m.GraphScreen })));
+const DetailsScreen = lazy(() => screens.details().then(m => ({ default: m.DetailsScreen })));
+const HistoryScreen = lazy(() => screens.history().then(m => ({ default: m.HistoryScreen })));
+const InsightsScreen = lazy(() => screens.insights().then(m => ({ default: m.InsightsScreen })));
+const DocumentScreen = lazy(() => screens.document().then(m => ({ default: m.DocumentScreen })));
+const PacketScreen = lazy(() => screens.packets().then(m => ({ default: m.PacketScreen })));
+const SearchScreen = lazy(() => screens.search().then(m => ({ default: m.SearchScreen })));
+const whenIdle = (fn: () => void) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 4000 }) : window.setTimeout(fn, 1500));
 
 const LAST_GRAPH_KEY = 'doxentra_last_graph';
 const NO_NODES = new Set<string>();
@@ -51,15 +69,23 @@ function loadLastDocs(): DocumentResult[] {
 }
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState<Screen>('hero');
+  const route = useRoute();
+  const currentScreen = route.screen;
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const [showPalette, setShowPalette] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const { theme, toggleTheme } = useTheme();
+  const processingBusy = useProcessingBusy();
   const [uploads, setUploads] = useState<UploadStatus[]>([]);
   const [graphData, setGraphData] = useState<GraphData | null>(loadLastGraph);
   const [viewedNodeIds, setViewedNodeIds] = useState<Set<string>>(new Set());
   // Document intelligence: documents of this session, the open one, and the selected field.
   const [recentDocs, setRecentDocs] = useState<DocumentResult[]>(loadLastDocs);
-  const [currentDocId, setCurrentDocId] = useState<string | null>(() => loadLastDocs()[0]?.id ?? null);
+  const [lastDocId, setLastDocId] = useState<string | null>(() => loadLastDocs()[0]?.id ?? null);
+  // The address decides which document is open; without one, the last opened.
+  const currentDocId = route.documentId ?? lastDocId;
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [selectedFieldKey, setSelectedFieldKey] = useState<string | null>(null);
   // A cited passage (not a field) to show on its page.
   const [sourceFocus, setSourceFocus] = useState<SourceFocus | null>(null);
@@ -82,6 +108,56 @@ export default function App() {
   // Original files of this session, so a concept map can be built without signing in.
   const uploadedFiles = useRef(new Map<string, File>());
   const currentDoc = recentDocs.find(d => d.id === currentDocId) || null;
+  // The document whose selected field or passage is on screen.
+  const focusedDocId = useRef(currentDocId);
+
+  const setCurrentScreen = (screen: Screen) => navigate(screen, screen === 'document' ? lastDocId : null);
+
+  useEffect(() => {
+    whenIdle(() => Object.values(screens).forEach(load => load().catch(() => { /* loaded again when opened */ })));
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowPalette(open => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // A document reached by its address (link, reload, back button) may not be loaded yet.
+  const linkedDocLoaded = !route.documentId || recentDocs.some(d => d.id === route.documentId);
+  useEffect(() => {
+    if (!route.documentId) return;
+    const id = route.documentId;
+    if (focusedDocId.current !== id) {
+      focusedDocId.current = id;
+      setSelectedFieldKey(null);
+      setSourceFocus(null);
+    }
+    setLinkError(null);
+    if (linkedDocLoaded) return setLastDocId(id);
+    let cancelled = false;
+    apiFetch<DocumentResult>(`/documents/${encodeURIComponent(id)}`)
+      .then(doc => {
+        if (cancelled) return;
+        setRecentDocs(prev => [doc, ...prev.filter(d => d.id !== doc.id)].slice(0, 10));
+        setLastDocId(id);
+      })
+      .catch(err => !cancelled && setLinkError(err instanceof ApiError && (err.status === 404 || err.status === 401)
+        ? 'This document was deleted, or belongs to another account or browser.'
+        : err instanceof Error ? err.message : 'Could not open the document.'));
+    return () => { cancelled = true; };
+  }, [route.documentId, linkedDocLoaded, user?.id]);
+
+  useEffect(() => {
+    // File names can hold personal data, so they stay out of the title while masked.
+    const name = currentScreen === 'document' && currentDoc && !maskPii ? currentDoc.title || currentDoc.filename : SCREEN_TITLES[currentScreen];
+    document.title = currentScreen === 'hero' ? 'Doxentra - Document Intelligence & Knowledge Mapping' : `${name} · Doxentra`;
+  }, [currentScreen, currentDoc, maskPii]);
 
   // Scroll to top on screen change
   useEffect(() => {
@@ -169,10 +245,11 @@ export default function App() {
 
   const showDocument = (doc: DocumentResult, fieldKey: string | null = null, focus: SourceFocus | null = null) => {
     setRecentDocs(prev => [doc, ...prev.filter(d => d.id !== doc.id)].slice(0, 10));
-    setCurrentDocId(doc.id);
+    focusedDocId.current = doc.id;
+    setLastDocId(doc.id);
     setSelectedFieldKey(fieldKey);
     setSourceFocus(fieldKey ? null : focus);
-    setCurrentScreen('document');
+    navigate('document', doc.id);
   };
 
   const onDocumentsReady = (results: ExtractedUpload[], open: boolean) => {
@@ -180,9 +257,10 @@ export default function App() {
     const docs = results.map(r => r.doc);
     // The batch first (last uploaded on top), then earlier documents.
     setRecentDocs(prev => [...[...docs].reverse(), ...prev.filter(d => !docs.some(n => n.id === d.id))].slice(0, 10));
-    setCurrentDocId(docs[docs.length - 1].id);
+    const last = docs[docs.length - 1].id;
+    setLastDocId(last);
     setSelectedFieldKey(null);
-    if (open) setCurrentScreen('document');
+    if (open) navigate('document', last);
   };
 
   const openDocumentById = async (id: string, fieldKey: string | null = null, focus: SourceFocus | null = null) => {
@@ -250,19 +328,39 @@ export default function App() {
 
   const handleSignOut = () => {
     setToken(null);
-    // The next person on this browser must not see this account's documents.
+    forgetWorkspace();
+  };
+
+  /** The next person on this browser must not see these documents. */
+  const forgetWorkspace = () => {
     try {
       [LAST_DOCS_KEY, LAST_GRAPH_KEY, 'doxentra_open_packet'].forEach(key => sessionStorage.removeItem(key));
     } catch {
       /* storage unavailable */
     }
+    navigate('hero', null, { replace: true });
     window.location.reload();
   };
+
+  const onDocumentDeleted = (id: string) => {
+    setRecentDocs(prev => prev.filter(d => d.id !== id));
+    if (lastDocId === id) setLastDocId(recentDocs.find(d => d.id !== id)?.id ?? null);
+  };
+
+  const commands: Command[] = [
+    ...screenCommands(setCurrentScreen),
+    { id: 'ask', label: 'Ask your documents a question', icon: 'forum', run: () => { setSearchMode('ask'); navigate('search'); } },
+    { id: 'theme', label: theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode', icon: theme === 'light' ? 'dark_mode' : 'light_mode', run: toggleTheme },
+    { id: 'mask', label: maskPii ? 'Show personal data' : 'Mask personal data', icon: maskPii ? 'visibility' : 'visibility_off', run: () => setMaskPii(m => !m) },
+    ...(processingBusy ? [] : [{ id: 'mode', label: 'Switch processing mode (Deep AI / Privacy)', icon: 'lock', run: switchProcessingMode }]),
+    { id: 'account', label: user ? 'Account and data' : 'Manage workspace data', hint: 'Export or delete everything', icon: 'settings', run: () => setTimeout(() => setShowAccount(true)) },
+    user ? { id: 'sign-out', label: 'Sign out', icon: 'logout', run: handleSignOut } : { id: 'sign-in', label: 'Sign in', icon: 'login', run: () => setTimeout(() => setShowAuthModal(true)) },
+  ];
 
   const renderScreen = () => {
     switch (currentScreen) {
       case 'packets':
-        return maskPii ? <div className="max-w-xl mx-auto py-24 px-6 text-center space-y-4"><h2 className="text-2xl font-bold">Packet review is hidden while personal data is masked</h2><p className="text-sm text-on-surface-variant">The case view includes source pages, values and reviewer findings.</p><button onClick={() => setMaskPii(false)} className="px-5 py-2.5 bg-primary text-white rounded-full text-sm font-bold">Show packet details</button></div>
+        return maskPii ? <div className="max-w-xl mx-auto py-24 px-6 text-center space-y-4"><h2 className="text-2xl font-bold">Packet review is hidden while personal data is masked</h2><p className="text-sm text-on-surface-variant">The case view includes source pages, values and reviewer findings.</p><button onClick={() => setMaskPii(false)} className="px-5 py-2.5 bg-primary text-on-primary rounded-full text-sm font-bold">Show packet details</button></div>
           : <PacketScreen onOpenDocument={(id, fieldKey = null, quote = null, page = null) =>
               openDocumentById(id, fieldKey, !fieldKey && quote ? { page, quote, label: 'Policy source' } : null)} />;
       case 'hero':
@@ -295,14 +393,39 @@ export default function App() {
           onSearchClick={() => setCurrentScreen('search')}
           user={user}
           onSignInClick={() => setShowAuthModal(true)}
+          onShowInsights={() => setCurrentScreen('insights')}
+          onManageData={() => setShowAccount(true)}
+          onDocumentDeleted={onDocumentDeleted}
+          masked={maskPii}
+        />;
+      case 'insights':
+        return <InsightsScreen
+          onOpenDocument={(id, fieldKey) => openDocumentById(id, fieldKey)}
+          onShowDocuments={() => setCurrentScreen('history')}
+          onUploadClick={() => setCurrentScreen('upload')}
+          masked={maskPii}
+          ownerKey={user?.id || 'guest'}
         />;
       case 'document':
+        if (route.documentId && !currentDoc) {
+          return (
+            <div className="py-24 text-center space-y-5" data-testid="document-link">
+              <p role={linkError ? 'alert' : 'status'} className="font-medium text-slate-500 dark:text-slate-400">{linkError || 'Opening the document…'}</p>
+              {linkError && (
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button onClick={() => setCurrentScreen('history')} className="px-5 py-2.5 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90">Open library</button>
+                  {!user && <button onClick={() => setShowAuthModal(true)} className="px-5 py-2.5 bg-primary/10 text-primary text-sm font-bold rounded-xl hover:bg-primary/20">Sign in</button>}
+                </div>
+              )}
+            </div>
+          );
+        }
         if (maskPii && currentDoc && maskedDoc.doc?.id !== currentDoc.id) {
           return (
             <div className="py-24 text-center space-y-5" data-testid="masking">
               <p className={cn('font-medium', maskedDoc.error ? 'text-red-500' : 'text-slate-500')}>{maskedDoc.error || 'Masking personal data…'}</p>
               {maskedDoc.error && (
-                <button onClick={() => setMaskPii(false)} className="px-5 py-2.5 bg-primary text-white text-sm font-bold rounded-xl hover:opacity-90">
+                <button onClick={() => setMaskPii(false)} className="px-5 py-2.5 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90">
                   Show personal data
                 </button>
               )}
@@ -319,7 +442,9 @@ export default function App() {
           onSelectField={key => { setSelectedFieldKey(key); setSourceFocus(null); }}
           onSelectDoc={d => {
             setRecentDocs(prev => prev.some(item => item.id === d.id) ? prev : [d, ...prev].slice(0, 10));
-            setCurrentDocId(d.id); setSelectedFieldKey(null); setSourceFocus(null);
+            focusedDocId.current = d.id;
+            setLastDocId(d.id); setSelectedFieldKey(null); setSourceFocus(null);
+            navigate('document', d.id);
           }}
           onUploadClick={() => setCurrentScreen('upload')}
           onExport={handleExport}
@@ -444,32 +569,48 @@ export default function App() {
 
   return (
     <div className="min-h-screen pb-32 overflow-x-clip">
+      <a href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-full focus:bg-primary focus:text-on-primary focus:text-sm focus:font-bold">Skip to content</a>
       <TopAppBar
         user={user}
         onSignInClick={() => setShowAuthModal(true)}
         onSignOut={handleSignOut}
+        onAccountClick={() => setShowAccount(true)}
+        onSearchClick={() => setShowPalette(true)}
         currentScreen={currentScreen}
         onScreenChange={setCurrentScreen}
       />
 
-      <main className="pt-24 px-4 md:px-6 max-w-7xl mx-auto">
+      <main id="main" tabIndex={-1} className="outline-none pt-24 px-4 md:px-6 max-w-7xl mx-auto">
         <motion.div
           key={currentScreen}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: 'easeOut' }}
         >
-          {renderScreen()}
+          <ErrorBoundary key={currentScreen}>
+            <Suspense fallback={<div role="status" aria-label="Loading" className="flex justify-center py-32"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>}>
+              {renderScreen()}
+            </Suspense>
+          </ErrorBoundary>
         </motion.div>
       </main>
 
-      <BottomNavBar currentScreen={currentScreen} onScreenChange={setCurrentScreen} user={user} />
+      <BottomNavBar currentScreen={currentScreen} onScreenChange={setCurrentScreen} />
 
       <AuthModal
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
         onAuth={handleAuth}
       />
+
+      <AccountDialog
+        isOpen={showAccount}
+        onClose={() => setShowAccount(false)}
+        user={user}
+        onUserChange={setUser}
+        onErased={() => { if (user) setToken(null); forgetWorkspace(); }}
+      />
+      <CommandPalette isOpen={showPalette} onClose={() => setShowPalette(false)} commands={commands} onOpenHit={openSearchHit} masked={maskPii} />
 
       {/* Decorative Glows */}
       <div className="fixed top-[-10%] right-[-10%] w-[50%] h-[50%] bg-primary/3 blur-[120px] rounded-full -z-10 pointer-events-none"></div>
