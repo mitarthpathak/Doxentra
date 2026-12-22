@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { launchOptions } from './lib/browser.mjs';
 import { normalizeExtraction } from '../server/lib/extract.js';
@@ -17,12 +18,15 @@ const extraction = await crosscheckExtraction(raw, input, { config: { ...ocrConf
     words: [], lines: [{ text: `Total: INR ${value}`, confidence: 0.99, box: [100, 100, 200, 600] }] })) } });
 let stored = { _id: 'ocr-ui-document', filename: 'invoice.png', processingMode: 'privacy',
   extraction: { ...finalizeExtraction(extraction, { textByPage: ['Total: INR 500'], ocrUsed: true }), rawTextByPage: ['Total: INR 500'], pageCount: 1, ocrUsed: true }, audit: [] };
-const { createCanvas } = createRequire(new URL('../server/package.json', import.meta.url))('@napi-rs/canvas');
+const { createCanvas, GlobalFonts } = createRequire(new URL('../server/package.json', import.meta.url))('@napi-rs/canvas');
+// A font of our own: on a machine without Arial the text would not be drawn at all.
+GlobalFonts.registerFromPath(fileURLToPath(new URL('../server/node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf', import.meta.url)), 'Check Sans');
 const sourceCanvas = createCanvas(1000, 500);
 const sourceContext = sourceCanvas.getContext('2d');
 sourceContext.fillStyle = '#fff'; sourceContext.fillRect(0, 0, 1000, 500);
-sourceContext.fillStyle = '#000'; sourceContext.font = '36px Arial';
+sourceContext.fillStyle = '#000'; sourceContext.font = '36px "Check Sans"';
 sourceContext.fillText('TAX INVOICE', 50, 40); sourceContext.fillText('Total: INR 500', 120, 90);
+assert.ok(sourceContext.getImageData(100, 50, 300, 60).data.some((v, i) => i % 4 !== 3 && v < 200), 'the test image has text');
 const sourceImage = sourceCanvas.toBuffer('image/png');
 const browser = await chromium.launch(launchOptions());
 try {
