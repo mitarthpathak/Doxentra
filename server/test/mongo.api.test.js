@@ -56,6 +56,11 @@ if (!uri) {
     });
   });
 
+  test('accounts (MongoDB backend)', async t => {
+    const { runAccountSuite } = await import('./helpers/accountSuite.js');
+    await runAccountSuite(t, { base: `http://127.0.0.1:${server.address().port}/api` });
+  });
+
   test('review and audit trail (MongoDB backend)', async () => {
     const assert = (await import('node:assert/strict')).default;
     const { readFileSync } = await import('node:fs');

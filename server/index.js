@@ -4,8 +4,9 @@ import express from 'express';
 import { processingMode } from './lib/privacy.js';
 import cors from 'cors';
 import multer from 'multer';
-import { connectDB, dbStatus, dbLastError } from './lib/db.js';
+import { connectDB, dbStatus } from './lib/db.js';
 import { optionalAuth } from './lib/auth.js';
+import { securityHeaders } from './lib/securityHeaders.js';
 import { attachOwner } from './lib/owner.js';
 import { maxUploadBytes, storageDriver } from './lib/storage.js';
 import { ocrRuntimeStatus } from './lib/ocr/workerClient.js';
@@ -32,6 +33,7 @@ if (existsSync(new URL('./.ocr-runtime/trace-assets.cjs', import.meta.url))) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use(securityHeaders);
 app.use(processingMode);
 
 if (process.env.CORS_ORIGIN) {
@@ -50,7 +52,6 @@ app.get(['/health', '/api/health'], async (_req, res) => {
     ...(_req.query.ocr === '1' ? { ocrRuntime: ocrRuntimeStatus() } : {}),
     ai: isAiConfigured() ? 'configured' : 'missing GEMINI_API_KEY',
     mongodb: dbStatus(),
-    ...(dbStatus() === 'disconnected' && dbLastError() ? { mongodbError: dbLastError() } : {}),
     storage: dbStatus() === 'connected' ? 'mongodb' : 'memory (data is lost on restart)',
     fileStorage: storageDriver(),
     uploadLimitMb: Math.round(maxUploadBytes() / 1024 / 1024),

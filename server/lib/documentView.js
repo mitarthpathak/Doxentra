@@ -94,8 +94,9 @@ export function toDocumentSummary(doc) {
 const csvCell = v => {
   if (v == null) return '';
   const s = Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  // Neutralise spreadsheet formulas (=, +, -, @ at the start).
-  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
+  // Neutralise spreadsheet formulas (=, +, -, @ at the start). Only a plain
+  // negative number or percentage is exempt: "-2+3+cmd|..." is still a formula.
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^-\d[\d,]*(\.\d+)?%?$/.test(s) ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 

@@ -5,6 +5,8 @@
  * that browser's documents; signing in later moves them to the account.
  */
 
+import { accountUnavailable } from './auth.js';
+
 const GUEST_ID = /^[A-Za-z0-9_-]{20,64}$/;
 
 /** The guest id sent with a request, or null when absent or malformed. */
@@ -19,11 +21,13 @@ export function guestIdOf(req) {
  */
 export function attachOwner(req, _res, next) {
   const guestId = guestIdOf(req);
-  req.owner = req.user || (guestId ? { guestId } : null);
+  // Never show a signed-in browser an empty guest workspace during an outage.
+  req.owner = req.user || (guestId && !req.accountUnavailable ? { guestId } : null);
   next();
 }
 
 export function requireOwner(req, res, next) {
+  if (!req.owner && req.accountUnavailable) return accountUnavailable(res);
   if (!req.owner) return res.status(401).json({ success: false, error: 'Please sign in to continue.' });
   next();
 }
