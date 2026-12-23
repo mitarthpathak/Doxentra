@@ -18,7 +18,7 @@
     "lint": "tsc --noEmit",
     "check:icons": "node scripts/check-icons.mjs",
     "test": "npm test --prefix server",
-    "test:ui": "node scripts/test-shell-ui.mjs && node scripts/test-privacy-ui.mjs && node scripts/test-ocr-ui.mjs && node scripts/test-graph-pan-ui.mjs && node scripts/test-workflow-ui.mjs"
+    "test:ui": "node scripts/test-shell-ui.mjs && node scripts/test-privacy-ui.mjs && node scripts/test-ocr-ui.mjs && node scripts/test-graph-pan-ui.mjs && node scripts/test-workflow-ui.mjs && node scripts/test-phone-ui.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

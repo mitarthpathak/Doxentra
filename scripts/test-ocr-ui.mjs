@@ -94,7 +94,7 @@ try {
   await preview.route('**/api/jobs/ocr-reread-job', r => r.fulfill({ json: { job: { id: 'ocr-reread-job', status: 'done', items: [{ documentId: refreshed.id }] } } }));
   await preview.route('**/api/documents/ocr-reread-document', r => r.fulfill({ json: refreshed }));
   await preview.getByTestId('rerun-ocr').click();
-  await preview.getByTestId('fields-table').getByText('INR 500', { exact: true }).waitFor();
+  await preview.getByTestId('field-row').getByText('INR 500', { exact: true }).waitFor();
   assert.equal(await preview.getByTestId('ocr-review-queue').count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS: OCR review queue, retained candidates, correction, audit/reset, original source crop, privacy isolation, mobile layout, re-run OCR recovery.');
