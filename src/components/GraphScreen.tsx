@@ -3,6 +3,8 @@ import { motion, AnimatePresence, useMotionValue, useDragControls, animate } fro
 import * as d3 from 'd3-force';
 import { cn } from '../lib/utils';
 import type { CrossDocumentIssue, GraphData, GraphEdge, GraphMode, GraphNode } from '../types';
+import { usePhone } from '../lib/phone';
+import { useSheet } from './Dialog';
 import { IntegrityCard, ConflictComparison } from './IntegrityCard';
 
 interface PositionedNode extends GraphNode {
@@ -67,7 +69,7 @@ const SEVERITY_BOX: Record<string, string> = { error: 'bg-red-50 dark:bg-red-950
 function ModeTabs({ mode, onModeChange }: { mode: GraphMode; onModeChange?: (mode: GraphMode) => void }) {
   if (!onModeChange) return null;
   return (
-    <div className="flex flex-wrap gap-2 mt-4" role="tablist" aria-label="Graph view">
+    <div className="segmented flex flex-wrap gap-2 mt-4 max-md:mt-0 max-md:order-last" role="tablist" aria-label="Graph view">
       {([['concepts', 'account_tree', 'Concepts'], ['entities', 'groups', 'People & documents']] as const).map(([key, icon, label]) => (
         <button
           key={key}
@@ -90,7 +92,10 @@ function ModeTabs({ mode, onModeChange }: { mode: GraphMode; onModeChange?: (mod
 
 export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick, mode = 'concepts', onModeChange, loading = false, error = null, onOpenDocument }: GraphScreenProps) {
   const entities = mode === 'entities';
-  const [zoom, setZoom] = useState(0.6);
+  const phone = usePhone();
+  // The scale on screen, and the one it is moving to.
+  const scale = useMotionValue(0.6);
+  const zoom = useRef(0.6);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<PositionedNode | null>(null);
   const [selectedConflict, setSelectedConflict] = useState<CrossDocumentIssue | null>(null);
@@ -142,11 +147,16 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
     return Math.max(minReadable, Math.min(1.1, el.clientWidth / w, el.clientHeight / h));
   }, [nodes]);
 
+  const zoomTo = useCallback((next: number) => {
+    zoom.current = Math.min(3, Math.max(0.15, next));
+    animate(scale, zoom.current, { type: 'spring', bounce: 0.1, duration: 0.4 });
+  }, [scale]);
+
   const resetView = useCallback(() => {
-    setZoom(fitZoom());
+    zoomTo(fitZoom());
     animate(panX, 0, { duration: 0.4 });
     animate(panY, 0, { duration: 0.4 });
-  }, [fitZoom, panX, panY]);
+  }, [fitZoom, panX, panY, zoomTo]);
 
   useEffect(() => {
     resetView();
@@ -159,11 +169,56 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      setZoom(z => Math.min(3, Math.max(0.15, z * (e.deltaY > 0 ? 0.9 : 1.1))));
+      zoomTo(zoom.current * (e.deltaY > 0 ? 0.9 : 1.1));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [nodes.length]);
+  }, [nodes.length, zoomTo]);
+
+  // Two fingers: pinch to zoom around the point between them, and move with it.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let from: { distance: number; x: number; y: number; scale: number; panX: number; panY: number } | null = null;
+    const measure = (touches: TouchList) => {
+      const [a, b] = [touches[0], touches[1]];
+      const box = el.getBoundingClientRect();
+      return {
+        distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+        // Measured from the middle of the canvas, where the graph starts.
+        x: (a.clientX + b.clientX) / 2 - box.left - box.width / 2,
+        y: (a.clientY + b.clientY) / 2 - box.top - box.height / 2,
+      };
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      dragControls.cancel();
+      scale.stop();
+      wasDragged.current = true;
+      from = { ...measure(e.touches), scale: scale.get(), panX: panX.get(), panY: panY.get() };
+    };
+    const move = (e: TouchEvent) => {
+      if (!from || e.touches.length !== 2) return;
+      e.preventDefault();
+      const now = measure(e.touches);
+      const next = Math.min(3, Math.max(0.15, from.scale * (now.distance / from.distance)));
+      zoom.current = next;
+      scale.set(next);
+      panX.set(now.x - (from.x - from.panX) * (next / from.scale));
+      panY.set(now.y - (from.y - from.panY) * (next / from.scale));
+    };
+    const end = () => { from = null; };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, [nodes.length, dragControls, panX, panY, scale]);
 
   // Escape leaves full-screen mode
   useEffect(() => {
@@ -180,14 +235,14 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
 
   if (!data || nodes.length === 0 || (entities && nodes.length < 2)) {
     return (
-      <div className="py-8 space-y-8">
+      <div className="max-md:py-4 py-8 space-y-8 max-md:flex max-md:flex-col max-md:gap-5 max-md:space-y-0">
         <IntegrityCard issues={data?.issues || []} onGraph={!entities ? () => onModeChange?.('entities') : undefined} />
         <div>
           <p className="text-[10px] font-bold text-primary uppercase tracking-widest">{entities ? 'Entity Graph' : 'Semantic Architecture'}</p>
-          <h2 className="text-4xl md:text-5xl font-headline font-bold">{entities ? 'People & Documents' : 'Concept Galaxy'}</h2>
+          <h2 className="phone-title text-4xl md:text-5xl font-headline font-bold">{entities ? 'People & Documents' : 'Concept Galaxy'}</h2>
           <ModeTabs mode={mode} onModeChange={onModeChange} />
         </div>
-        <div className="text-center py-24 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700" data-testid="graph-empty">
+        <div className="phone-empty text-center py-24 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700" data-testid="graph-empty">
           <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">{entities ? 'groups' : 'account_tree'}</span>
           <p className={cn('font-medium mb-5', error ? 'text-red-500 dark:text-red-300' : 'text-slate-500')}>
             {error || (loading ? 'Linking your documents…' : entities ? 'No documents yet. Upload documents to see the people and organisations in them.' : 'No knowledge graph yet. Upload a PDF to generate one.')}
@@ -206,15 +261,15 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
   const viewedCount = nodes.filter(n => viewedNodeIds.has(n.id)).length;
 
   return (
-    <div className={cn('space-y-6 py-8 w-full', isMaximized ? 'fixed inset-0 z-[60] bg-background p-0 md:p-6 overflow-hidden flex flex-col' : 'max-w-full')}>
+    <div className={cn('space-y-6 py-8 w-full', isMaximized ? 'fixed inset-0 z-[60] bg-background p-0 md:p-6 overflow-hidden flex flex-col' : 'max-w-full max-md:flex max-md:flex-col max-md:gap-3 max-md:space-y-0 max-md:py-2')}>
       {!isMaximized && <IntegrityCard issues={graphIssues} onOpenDocument={onOpenDocument} onGraph={!entities ? () => onModeChange?.('entities') : undefined} />}
       {selectedConflict && <ConflictComparison issue={selectedConflict} onClose={() => setSelectedConflict(null)} onOpenDocument={onOpenDocument} />}
       {!isMaximized && (
-        <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4 w-full">
-          <div>
-            <p className="text-[10px] font-bold text-primary uppercase tracking-widest">{entities ? 'Entity Graph' : 'Semantic Architecture'}</p>
-            <h2 className="text-4xl md:text-5xl font-headline font-bold break-words">{data.metadata?.title || 'Concept Galaxy'}</h2>
-            <p className="text-on-surface-variant leading-relaxed max-w-lg mt-2">
+        <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4 w-full max-md:flex-row max-md:flex-wrap max-md:items-center max-md:justify-between max-md:gap-x-3 max-md:gap-y-2">
+          <div className="max-md:contents">
+            <p className="max-md:hidden text-[10px] font-bold text-primary uppercase tracking-widest">{entities ? 'Entity Graph' : 'Semantic Architecture'}</p>
+            <h2 className="phone-title max-md:flex-1 max-md:min-w-0 max-md:line-clamp-2 text-4xl md:text-5xl font-headline font-bold break-words">{data.metadata?.title || 'Concept Galaxy'}</h2>
+            <p className="max-md:hidden text-on-surface-variant leading-relaxed max-w-lg mt-2">
               {entities
                 ? 'Who your documents are about and where they disagree: red dashed lines join values that conflict. Click a node for details.'
                 : 'Click any concept to read its explanation. Drag to pan, scroll or use the buttons to zoom.'}
@@ -222,14 +277,14 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
             <ModeTabs mode={mode} onModeChange={onModeChange} />
           </div>
           {entities ? (
-            <div className="bg-surface-container-high px-5 py-2 md:px-8 md:py-4 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm text-center self-start md:self-auto flex items-center gap-3 md:block">
+            <div className="bg-surface-container-high px-5 py-2 md:px-8 md:py-4 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm text-center self-start md:self-auto flex items-center gap-3 md:block max-md:self-center max-md:shrink-0 max-md:px-4 max-md:py-1 max-md:gap-2">
               <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Conflicts</p>
               <p className={cn('text-2xl md:text-3xl font-headline font-bold', data.stats?.mismatches ? 'text-red-500 dark:text-red-300' : 'text-tertiary')} data-testid="graph-conflicts">
                 {data.stats?.mismatches ?? 0} <span className="text-sm text-slate-400">/ {data.stats?.documents ?? 0} docs</span>
               </p>
             </div>
           ) : (
-          <div className="bg-surface-container-high px-5 py-2 md:px-8 md:py-4 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm text-center self-start md:self-auto flex items-center gap-3 md:block">
+          <div className="bg-surface-container-high px-5 py-2 md:px-8 md:py-4 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm text-center self-start md:self-auto flex items-center gap-3 md:block max-md:self-center max-md:shrink-0 max-md:px-4 max-md:py-1 max-md:gap-2">
             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Explored</p>
             <p className="text-2xl md:text-3xl font-headline font-bold text-primary" data-testid="mastery">
               {viewedCount} <span className="text-sm text-slate-400">/ {nodes.length}</span>
@@ -247,15 +302,15 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
 
       <div
         className={cn(
-          'relative w-full bg-surface-container-low border border-slate-200 dark:border-slate-700 overflow-hidden cursor-grab active:cursor-grabbing touch-none select-none shadow-inner',
-          isMaximized ? 'flex-1 md:rounded-[32px]' : 'h-[70vh] min-h-[480px] max-h-[850px] rounded-[40px]'
+          'relative w-full bg-surface-container-low border border-slate-200 dark:border-slate-700 graph-paper overflow-hidden cursor-grab active:cursor-grabbing touch-none select-none shadow-inner',
+          isMaximized ? 'flex-1 md:rounded-[32px]' : 'h-[70vh] min-h-[480px] max-h-[850px] rounded-[40px] max-md:h-[calc(100dvh-17.5rem)] max-md:min-h-[400px] max-md:rounded-[32px] max-md:-mx-2 max-md:w-auto'
         )}
         ref={containerRef}
         data-testid="graph-canvas"
         onPointerDownCapture={e => {
           wasDragged.current = false;
           // The viewport stays put even when the graph moves beyond its bounds.
-          if (e.button === 0 && !(e.target as Element).closest('[data-graph-controls]')) {
+          if (e.button === 0 && e.isPrimary && !(e.target as Element).closest('[data-graph-controls]')) {
             dragControls.start(e);
           }
         }}
@@ -280,8 +335,7 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
         >
           <motion.div
             className="absolute left-1/2 top-1/2 w-0 h-0"
-            animate={{ scale: zoom }}
-            transition={{ type: 'spring', bounce: 0.1, duration: 0.4 }}
+            style={{ scale }}
           >
             {/* Edges */}
             <svg className="absolute overflow-visible pointer-events-none" width="1" height="1" style={{ left: 0, top: 0 }}>
@@ -332,16 +386,16 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
         </motion.div>
 
         {/* Controls */}
-        <div className="absolute right-4 md:right-8 top-1/2 -translate-y-1/2 space-y-2 z-40" data-graph-controls>
-          <ControlButton icon="add" label="Zoom in" onClick={() => setZoom(z => Math.min(z * 1.25, 3))} />
-          <ControlButton icon="remove" label="Zoom out" onClick={() => setZoom(z => Math.max(z / 1.25, 0.15))} />
+        <div className={cn('absolute right-4 md:right-8 top-1/2 -translate-y-1/2 space-y-2 z-40', phone && ['right-3 top-auto translate-y-0', isMaximized ? 'bottom-24' : 'bottom-[4.5rem]'])} data-graph-controls>
+          <ControlButton icon="add" label="Zoom in" onClick={() => zoomTo(zoom.current * 1.25)} />
+          <ControlButton icon="remove" label="Zoom out" onClick={() => zoomTo(zoom.current / 1.25)} />
           <div className="h-4"></div>
           <ControlButton icon={isMaximized ? 'close_fullscreen' : 'open_in_full'} label={isMaximized ? 'Exit full screen' : 'Full screen'} onClick={() => setIsMaximized(m => !m)} />
           <ControlButton icon="center_focus_strong" label="Fit to screen" onClick={resetView} />
         </div>
 
         {/* Legend */}
-        <div className="absolute bottom-4 left-4 md:bottom-8 md:left-8 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md p-3 md:p-6 rounded-3xl border border-slate-200/50 dark:border-slate-700/50 shadow-lg space-y-1.5 md:space-y-3 z-40 pointer-events-none">
+        <div className={cn('absolute bottom-4 left-4 md:bottom-8 md:left-8 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md p-3 md:p-6 rounded-3xl border border-slate-200/50 dark:border-slate-700/50 shadow-lg space-y-1.5 md:space-y-3 z-40 pointer-events-none', phone && ['inset-x-3 left-3 flex flex-wrap justify-center gap-x-2.5 gap-y-1 space-y-0 px-2 py-2.5 rounded-2xl shadow-none', isMaximized ? 'bottom-8' : 'bottom-3'])}>
           {entities ? (
             <>
               <LegendItem color="bg-secondary" label="People & organisations" />
@@ -467,6 +521,8 @@ function ConceptModal({ node, nodeById, edges, onSelect, onClose, onOpenDocument
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const { phone, handle, motionProps } = useSheet(onClose);
+
   // Below lg the info scrolls on its own: show the top of a newly opened concept.
   const infoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -498,7 +554,7 @@ function ConceptModal({ node, nodeById, edges, onSelect, onClose, onOpenDocument
   });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-12 overflow-hidden" role="dialog" aria-modal="true" aria-label={node.label}>
+    <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center md:p-12 overflow-hidden" role="dialog" aria-modal="true" aria-label={node.label}>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -512,13 +568,15 @@ function ConceptModal({ node, nodeById, edges, onSelect, onClose, onOpenDocument
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0, y: 30 }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-5xl bg-white dark:bg-slate-800 rounded-[32px] md:rounded-[40px] shadow-[0_32px_128px_rgba(0,0,0,0.2)] overflow-hidden flex flex-col lg:flex-row max-h-[90dvh] lg:h-[650px]"
+        {...motionProps}
+        className={cn('relative w-full max-w-5xl bg-white dark:bg-slate-800 rounded-[32px] md:rounded-[40px] shadow-[0_32px_128px_rgba(0,0,0,0.2)] overflow-hidden flex flex-col lg:flex-row max-h-[90dvh] lg:h-[650px]', phone && 'sheet overflow-visible rounded-b-none max-h-[82dvh]')}
       >
+        {handle}
         {/* Left Side: Info (below lg its content scrolls while Close stays in view) */}
-        <div className="w-full lg:w-[380px] p-6 md:p-10 flex flex-col justify-between border-r border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 z-10 min-h-0 lg:overflow-y-auto">
-          <div ref={infoRef} className="space-y-8 min-h-0 overflow-y-auto -mx-6 -mt-6 px-6 pt-6 md:-mx-10 md:-mt-10 md:px-10 md:pt-10 lg:m-0 lg:p-0 lg:min-h-auto lg:overflow-visible">
+        <div className="w-full lg:w-[380px] p-6 max-md:pt-0 md:p-10 flex flex-col justify-between border-r border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 z-10 min-h-0 lg:overflow-y-auto">
+          <div ref={infoRef} className="space-y-8 max-md:space-y-5 min-h-0 overflow-y-auto overscroll-contain -mx-6 px-6 pt-2 md:-mx-10 md:-mt-10 md:px-10 md:pt-10 lg:m-0 lg:p-0 lg:min-h-auto lg:overflow-visible">
             <div className="space-y-3">
-              <div className="w-12 h-1 bg-primary rounded-full mb-4"></div>
+              <div className="max-md:hidden w-12 h-1 bg-primary rounded-full mb-4"></div>
               <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary/60">{node.caption || TYPE_LABEL[node.type] || 'Concept'}</p>
               <h3 className="text-3xl md:text-4xl font-headline font-bold text-slate-900 dark:text-slate-100 leading-[1.1] break-words">{node.label}</h3>
             </div>
@@ -557,7 +615,7 @@ function ConceptModal({ node, nodeById, edges, onSelect, onClose, onOpenDocument
 
           <button
             onClick={onClose}
-            className="mt-6 lg:mt-8 group px-8 py-4 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-primary transition-all duration-300 flex items-center justify-center gap-3 shadow-lg active:scale-95"
+            className="mt-6 max-md:mt-4 lg:mt-8 group px-8 py-4 bg-slate-900 max-md:dark:bg-slate-700 text-white rounded-2xl text-xs font-bold hover:bg-primary transition-all duration-300 flex items-center justify-center gap-3 shadow-lg active:scale-95"
           >
             <span className="material-symbols-outlined text-sm transition-transform group-hover:rotate-90">close</span>
             Close
@@ -662,7 +720,7 @@ function ControlButton({ icon, label, onClick }: { icon: string; label: string; 
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="w-11 h-11 md:w-12 md:h-12 bg-white dark:bg-slate-800 shadow-xl border border-slate-100/50 rounded-2xl flex items-center justify-center hover:bg-slate-50 transition-all text-slate-600 hover:text-primary active:scale-95"
+      className="w-11 h-11 md:w-12 md:h-12 bg-white dark:bg-slate-800 shadow-xl border border-slate-100/50 rounded-2xl flex items-center justify-center hover:bg-slate-50 transition-all text-slate-600 max-md:dark:text-slate-100 max-md:dark:border-slate-600 hover:text-primary active:scale-95"
     >
       <span className="material-symbols-outlined text-[20px]">{icon}</span>
     </button>
@@ -671,9 +729,9 @@ function ControlButton({ icon, label, onClick }: { icon: string; label: string; 
 
 function LegendItem({ color, label }: { color: string; label: string }) {
   return (
-    <div className="flex items-center gap-2 md:gap-3">
+    <div className="flex items-center gap-2 md:gap-3 max-md:gap-1.5">
       <div className={cn('w-2.5 h-2.5 rounded-full ring-2 ring-white', color)}></div>
-      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</span>
+      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 max-md:text-[11px] max-md:whitespace-nowrap max-md:font-semibold max-md:normal-case max-md:tracking-normal dark:text-slate-300">{label}</span>
     </div>
   );
 }

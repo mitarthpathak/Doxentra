@@ -4,13 +4,13 @@ import { cn } from '../lib/utils';
 /** Heading of the library with its two views: the documents, and what they add up to. */
 export function LibraryHeader({ active, onSwitch, description, children }: { active: 'history' | 'insights'; onSwitch: () => void; description: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
+    <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4 max-md:gap-4">
       <div className="max-w-xl">
-        <h2 className="text-4xl md:text-5xl font-headline font-bold mb-4">{active === 'history' ? 'Your Library' : 'Insights'}</h2>
-        <p className="text-on-surface-variant leading-relaxed">{description}</p>
+        <h2 className="phone-title text-4xl md:text-5xl font-headline font-bold mb-4 max-md:mb-2">{active === 'history' ? 'Your Library' : 'Insights'}</h2>
+        <p className="text-on-surface-variant leading-relaxed max-md:text-[15px] max-md:leading-snug">{description}</p>
         {children}
       </div>
-      <div className="flex gap-2 shrink-0" role="group" aria-label="Library view">
+      <div className="segmented flex gap-2 shrink-0" role="group" aria-label="Library view">
         {([['history', 'folder_open', 'Documents'], ['insights', 'bar_chart', 'Insights']] as const).map(([key, icon, label]) => (
           <button
             key={key}

@@ -124,7 +124,7 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
   await page.waitForTimeout(500);
   await capture(page, 'auth-modal');
   await page.keyboard.press('Escape');
-  await page.getByLabel('Close').first().click().catch(() => {});
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
   for (const [label, name] of [['Upload', 'upload-empty'], ['Extract', 'extract-empty'], ['Graph', 'graph-empty'], ['Details', 'details-empty'], ['Search', 'search-guest']]) {
     step = name;
     await nav(page, label);
@@ -148,7 +148,8 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
   step = 'account-menu';
   await page.getByRole('button', { name: 'Account menu' }).click();
   await capture(page, 'account-menu');
-  await page.getByRole('button', { name: 'Account menu' }).click();
+  // The phone widths have their own header, so the menu may have closed on the way back.
+  await page.keyboard.press('Escape');
 
   step = 'upload';
   await nav(page, 'Upload');

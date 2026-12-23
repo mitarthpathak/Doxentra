@@ -15,8 +15,8 @@ const CONFIDENCE_OPTIONS = [
   { value: '0.5', label: 'Medium or higher (≥ 50%)' },
   { value: '0.8', label: 'High only (≥ 80%)' },
 ];
-const inputClass = 'w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-on-surface placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
-const selectClass = 'w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
+const inputClass = 'w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl max-md:rounded-2xl text-base md:text-sm text-on-surface placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
+const selectClass = 'w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl max-md:rounded-2xl text-base md:text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
 
 function Highlighted({ text, ranges }: { text: string; ranges: [number, number][] }) {
   const parts: React.ReactNode[] = [];
@@ -93,17 +93,17 @@ export function SearchScreen({ user, onSignInClick, onOpenHit, mode, onModeChang
   };
 
   return (
-    <div className="space-y-10 py-8">
+    <div className="space-y-10 py-8 max-md:space-y-4 max-md:py-4">
       <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
         <div className="max-w-xl">
-          <h2 className="text-4xl md:text-5xl font-headline font-bold mb-4">{mode === 'ask' ? 'Ask Your Documents' : 'Search Documents'}</h2>
-          <p className="text-on-surface-variant leading-relaxed">
+          <h2 className="phone-title text-4xl md:text-5xl font-headline font-bold mb-4 max-md:mb-2">{mode === 'ask' ? 'Ask Your Documents' : 'Search Documents'}</h2>
+          <p className="text-on-surface-variant leading-relaxed max-md:text-[15px] max-md:leading-snug">
             {mode === 'ask'
               ? 'Ask questions in English or Hindi. Answers come only from your documents, with the document and page of every fact.'
               : 'Search every field, entity, issue, summary and page of your extracted documents, in English or Hindi.'}
           </p>
         </div>
-        <div className="flex gap-2 shrink-0" role="tablist" aria-label="Search or ask">
+        <div className="segmented flex gap-2 shrink-0" role="tablist" aria-label="Search or ask">
           {([['search', 'manage_search', 'Search'], ['ask', 'forum', 'Ask']] as const).map(([key, icon, label]) => (
             <button
               key={key}
@@ -124,7 +124,7 @@ export function SearchScreen({ user, onSignInClick, onOpenHit, mode, onModeChang
       </div>
 
       {!user && (
-        <p className="text-xs text-slate-500 -mt-6">
+        <p className="text-xs text-slate-500 -mt-6 max-md:mt-0">
           Searching the documents uploaded in this browser. <button onClick={onSignInClick} className="relative text-primary font-bold hover:underline max-lg:after:absolute max-lg:after:-inset-x-1 max-lg:after:-inset-y-2.5">Sign in</button> to keep them in your account.
         </p>
       )}
@@ -132,9 +132,9 @@ export function SearchScreen({ user, onSignInClick, onOpenHit, mode, onModeChang
         <AskPanel turns={askTurns} setTurns={setAskTurns} scopeId={askScope} setScopeId={setAskScope} onOpenCitation={onOpenCitation} />
       ) : (
         <>
-          <div className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4" role="search">
-            <div className="md:col-span-2 lg:col-span-6">
-              <label htmlFor="search-q" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Search</label>
+          <div className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 max-md:grid-cols-2 max-md:gap-2.5" role="search">
+            <div className="col-span-2 lg:col-span-6">
+              <label htmlFor="search-q" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block max-md:sr-only">Search</label>
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
                 <input
@@ -156,14 +156,14 @@ export function SearchScreen({ user, onSignInClick, onOpenHit, mode, onModeChang
               </div>
             </div>
             <div className="lg:col-span-3">
-              <label htmlFor="search-type" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Document type</label>
+              <label htmlFor="search-type" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block max-md:sr-only">Document type</label>
               <select id="search-type" value={type} onChange={e => setType(e.target.value)} className={selectClass} data-testid="search-type">
                 <option value="">All types</option>
                 {DOC_TYPE_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
             </div>
             <div className="lg:col-span-3">
-              <label htmlFor="search-confidence" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Confidence</label>
+              <label htmlFor="search-confidence" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block max-md:sr-only">Confidence</label>
               <select id="search-confidence" value={minConfidence} onChange={e => setMinConfidence(e.target.value)} className={selectClass} data-testid="search-confidence">
                 {CONFIDENCE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
@@ -178,17 +178,17 @@ export function SearchScreen({ user, onSignInClick, onOpenHit, mode, onModeChang
                 <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
               </div>
             ) : results === null ? (
-              <div className="text-center py-20 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
+              <div className="phone-empty text-center py-20 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
                 <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">manage_search</span>
                 <p className="text-slate-500 font-medium">Type a name, number, amount or any word to search your documents.</p>
               </div>
             ) : results.length === 0 ? (
-              <div className="text-center py-20 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
+              <div className="phone-empty text-center py-20 px-6 md:px-0 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
                 <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">search_off</span>
                 <p className="text-slate-500 font-medium">No matches. Try another word or loosen the filters.</p>
               </div>
             ) : (
-              <div className="space-y-4" data-testid="search-results">
+              <div className="space-y-4 max-md:space-y-2.5" data-testid="search-results">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                   {results.length} {results.length === 1 ? 'match' : 'matches'}{loading ? ' · updating…' : ''}
                 </p>
@@ -204,7 +204,7 @@ export function SearchScreen({ user, onSignInClick, onOpenHit, mode, onModeChang
                         exit={{ opacity: 0 }}
                         onClick={() => open(hit, key)}
                         disabled={opening === key}
-                        className="w-full text-left bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-lg transition-shadow group"
+                        className="w-full text-left bg-white dark:bg-slate-800 phone-panel rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-lg transition-shadow group"
                         aria-label={`Open ${hit.title}${hit.kind === 'field' ? `, field ${hit.label}` : ''}`}
                         data-testid="search-hit"
                       >

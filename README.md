@@ -26,6 +26,10 @@ Everything works without an account; documents then belong to the browser. Signi
 
 Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> anywhere to open a document or a screen.
 
+![On a phone: home, scanning, a document and the menu](docs/screenshots/phone.png)
+
+On a phone it works like an app: a tab bar, the camera one tap away, sheets you can swipe down, and a concept map you can pinch. Use **Add to Home Screen** to install it.
+
 ## Run it
 
 You need Node.js 20.9 or later. A [Google AI Studio key](https://aistudio.google.com/apikey) is needed for cloud reading; MongoDB and Supabase are optional.

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
+import { usePhone } from '../lib/phone';
+import { ScoreRing } from './ScoreRing';
+import { SectionTabs, type Section } from './SectionTabs';
 import { getProcessingMode, setProcessingBusy } from '../lib/processingMode';
 import { pollJob, type Job } from '../lib/upload';
 import { OcrReviewQueue, OcrCandidates } from './OcrReviewPanel';
@@ -103,6 +106,7 @@ interface DocumentScreenProps {
 }
 
 export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectField, onSelectDoc, onUploadClick, onExport, onBuildConceptMap, onAsk, focus = null, onClearFocus = () => {}, onOpenDocument, onDocumentChange, masked = false, onToggleMask, onEntityGraph }: DocumentScreenProps) {
+  const phone = usePhone();
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -189,12 +193,12 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
 
   if (!doc) {
     return (
-      <div className="py-8 space-y-8">
+      <div className="max-md:py-4 py-8 space-y-8">
         <div>
           <p className="text-[10px] font-bold text-primary uppercase tracking-widest">Document Intelligence</p>
-          <h2 className="text-4xl md:text-5xl font-headline font-bold">Extracted Information</h2>
+          <h2 className="phone-title text-4xl md:text-5xl font-headline font-bold">Extracted Information</h2>
         </div>
-        <div className="text-center py-24 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
+        <div className="phone-empty text-center py-24 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
           <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">plagiarism</span>
           <p className="text-slate-500 font-medium mb-5">No document yet. Upload a PDF, scan or photo to extract its information.</p>
           <button onClick={onUploadClick} className="px-5 py-2.5 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90">
@@ -233,6 +237,13 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
   const counts = { error: 0, warning: 0, info: 0, ...(doc.issueCounts || {}) };
   if (!doc.issueCounts) for (const i of doc.issues) counts[i.severity]++;
   for (const i of crossIssues) counts[i.severity]++;
+  const sections: Section[] = [
+    { id: 'doc-summary', label: 'Summary' },
+    { id: 'doc-issues', label: 'Issues', count: counts.error + counts.warning + counts.info, alert: counts.error > 0 },
+    { id: 'doc-fields', label: 'Fields', count: found.length },
+    ...(doc.tables.length ? [{ id: 'doc-tables', label: 'Tables', count: doc.tables.length }] : []),
+    ...(doc.entities.length ? [{ id: 'doc-entities', label: 'Entities', count: doc.entities.length }] : []),
+  ];
   const otherTypes = (doc.typeCandidates || []).filter(c => c.docType !== doc.docType && c.confidence >= 0.05);
 
   // Below lg it moves with the selection, so it does not fade out under the next field.
@@ -281,10 +292,10 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
       <div className="flex flex-wrap gap-2 items-center">
         <ConfidenceChip value={selected.confidence} band={selected.confidenceBand} />
         {selected.page && (
-          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border bg-slate-100 dark:bg-slate-700 text-slate-500 border-slate-200 dark:border-slate-700">Page {selected.page}</span>
+          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-700">Page {selected.page}</span>
         )}
         {selected.confidenceDetail?.source && (
-          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border bg-slate-100 dark:bg-slate-700 text-slate-500 border-slate-200 dark:border-slate-700">
+          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-700">
             {selected.confidenceDetail.source === 'ocr' ? 'Read by OCR' : 'PDF text layer'}
           </span>
         )}
@@ -350,7 +361,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
   ) : null;
 
   const issuesPanel = (
-    <div className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5" data-testid="issues-panel">
+    <div className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5 max-md:space-y-3 scroll-mt-32" id="doc-issues" data-testid="issues-panel">
       <div className="flex flex-wrap lg:flex-nowrap justify-between items-center gap-x-4 gap-y-2">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">Validation</p>
@@ -367,7 +378,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
       </div>
       {doc.issues.length === 0 && crossIssues.length === 0 ? (
         <div className={cn('flex items-center gap-3 text-sm font-medium', found.length ? 'text-tertiary' : 'text-amber-600 dark:text-amber-300')}>
-          <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>{found.length ? 'check_circle' : 'warning'}</span>
+          <span className="material-symbols-outlined shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>{found.length ? 'check_circle' : 'warning'}</span>
           {found.length ? 'No issues detected in the extracted values. Review the source for completeness.' : 'No values were extracted. Consistency could not be checked.'}
         </div>
       ) : (
@@ -448,19 +459,19 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
   );
 
   return (
-    <div className="space-y-8 py-8" data-testid="document-screen">
+    <div className="space-y-8 py-8 max-md:flex max-md:flex-col max-md:gap-4 max-md:space-y-0 max-md:-mx-4 max-md:px-4 max-md:py-2" data-testid="document-screen">
       <IntegrityCard issues={crossIssues} onOpenDocument={onOpenDocument ? (id, key) => { void run('open', () => onOpenDocument(id, key)); } : undefined} onGraph={onEntityGraph} />
       {/* ─── Header ─────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4 w-full">
+      <div className="ink-card flex flex-col md:flex-row md:justify-between md:items-end gap-4 w-full">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold text-primary uppercase tracking-widest">Document Intelligence</p>
-          <h2 className="text-4xl md:text-5xl font-headline font-bold break-words">{doc.title || doc.filename}</h2>
-          <div className="flex flex-wrap gap-2 mt-4" aria-label="Document properties">
+          <p className="max-md:hidden text-[10px] font-bold text-primary uppercase tracking-widest">Document Intelligence</p>
+          <h2 className="phone-title text-4xl md:text-5xl font-headline font-bold break-words">{doc.title || doc.filename}</h2>
+          <div className="ink-chips flex flex-wrap gap-2 mt-4" aria-label="Document properties">
             <span className="px-4 py-1 bg-primary/10 text-primary text-[10px] font-black uppercase rounded-full border border-primary/20 tracking-widest" data-testid="doc-type-badge" title={classificationNote(doc)}>
               {doc.docTypeLabel} · {percent(doc.docTypeConfidence)}
             </span>
             {doc.docSubtypeLabel && (
-              <span className="px-4 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 text-[10px] font-black uppercase rounded-full border border-slate-200 dark:border-slate-700 tracking-widest" data-testid="doc-subtype-badge" title={doc.docCategory ? `Category: ${doc.docCategory}` : undefined}>
+              <span className="px-4 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[10px] font-black uppercase rounded-full border border-slate-200 dark:border-slate-700 tracking-widest" data-testid="doc-subtype-badge" title={doc.docCategory ? `Category: ${doc.docCategory}` : undefined}>
                 {doc.docSubtypeLabel}
               </span>
             )}
@@ -469,11 +480,11 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
                 OCR
               </span>
             )}
-            <span className="px-4 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 text-[10px] font-black uppercase rounded-full border border-slate-200 dark:border-slate-700 tracking-widest">
+            <span className="px-4 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[10px] font-black uppercase rounded-full border border-slate-200 dark:border-slate-700 tracking-widest">
               {doc.pageCount} {doc.pageCount === 1 ? 'Page' : 'Pages'}
             </span>
             {doc.language && (
-              <span className="px-4 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 text-[10px] font-black uppercase rounded-full border border-slate-200 dark:border-slate-700 tracking-widest">
+              <span className="px-4 py-1 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[10px] font-black uppercase rounded-full border border-slate-200 dark:border-slate-700 tracking-widest">
                 {doc.language}
               </span>
             )}
@@ -498,7 +509,8 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
             </p>
           )}
         </div>
-        <div className="bg-surface-container-high px-8 py-4 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm text-center self-start md:self-auto shrink-0">
+        <div className="ink-score bg-surface-container-high px-8 py-4 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm text-center self-start md:self-auto shrink-0">
+          {phone && <ScoreRing value={doc.overallConfidence} showValue={false} className="absolute! inset-0" />}
           <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Confidence</p>
           <p className={cn('text-3xl font-headline font-bold', confidenceBand(doc.overallConfidence) === 'high' ? 'text-tertiary' : confidenceBand(doc.overallConfidence) === 'medium' ? 'text-amber-600 dark:text-amber-300' : 'text-red-500 dark:text-red-300')} data-testid="overall-confidence">
             {percent(doc.overallConfidence)}
@@ -516,14 +528,14 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
       <div className="flex flex-wrap items-center gap-2">
         {recentDocs.length > 1 && (
           // Phones: the session's documents scroll sideways in one line, above the actions.
-          <div className="flex gap-2 overflow-x-auto -mx-4 px-4 w-[calc(100%+2rem)] md:contents">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto -mx-4 px-4 w-[calc(100%+2rem)] md:contents">
             {recentDocs.map(d => (
               <button
                 key={d.id}
                 onClick={() => onSelectDoc(d)}
                 aria-pressed={d.id === doc.id}
                 className={cn(
-                  'flex items-center gap-2 px-3 py-2 lg:py-1.5 rounded-full text-[10px] font-bold uppercase transition-colors max-w-[220px] shrink-0 md:shrink',
+                  'flex items-center gap-2 px-3 py-2 lg:py-1.5 rounded-full text-[10px] max-md:text-xs max-md:normal-case max-md:px-4 max-md:py-2.5 font-bold uppercase transition-colors max-w-[220px] shrink-0 md:shrink',
                   d.id === doc.id ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary hover:bg-primary/20'
                 )}
               >
@@ -534,7 +546,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
             ))}
           </div>
         )}
-        <div className="flex flex-wrap gap-2 md:ml-auto">
+        <div className="action-strip no-scrollbar flex flex-wrap gap-2 md:ml-auto">
           {doc.hasFile && !privacy && !masked && (
             <button
               onClick={() => run('ocr', async () => {
@@ -562,7 +574,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
               aria-pressed={masked}
               className={cn(
                 'flex items-center gap-2 px-3 py-2 lg:py-1.5 rounded-full text-[10px] font-bold uppercase transition-colors',
-                masked ? 'bg-primary text-on-primary' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 hover:bg-slate-200'
+                masked ? 'bg-primary text-on-primary' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:bg-slate-200'
               )}
               data-testid="mask-toggle"
             >
@@ -608,6 +620,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
             {busy === 'csv' ? 'Exporting…' : 'Export CSV'}
           </button>
           <button
+            data-testid="build-map"
             onClick={() => run('map', onBuildConceptMap)}
             disabled={!!busy}
             className="flex items-center gap-2 px-3 py-2 lg:py-1.5 bg-secondary/10 rounded-full text-[10px] text-secondary font-bold uppercase hover:bg-secondary/20 transition-colors disabled:opacity-50"
@@ -627,12 +640,14 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
         <p role="alert" className="text-red-500 dark:text-red-300 text-sm font-medium px-4 py-2 bg-red-50 dark:bg-red-950/40 rounded-lg border border-red-100 dark:border-red-900/60">{actionError}</p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      {phone && <SectionTabs sections={sections} label="Parts of the document" />}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-md:gap-4 items-start">
         {/* ─── Left: summary, fields, tables, entities ──────── */}
-        <div className="lg:col-span-7 space-y-8 min-w-0">
+        <div className="lg:col-span-7 space-y-8 max-md:space-y-4 min-w-0">
           {narrow && !selected && focus && <div ref={panelSlot} className="scroll-mt-24" />}
-          <div className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant mb-4 opacity-50">Summary</p>
+          <div id="doc-summary" className="scroll-mt-32 phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant mb-4 max-md:mb-2 opacity-50">Summary</p>
             <p className="text-on-surface leading-relaxed font-medium" data-testid="doc-summary">{doc.summary}</p>
             <p className="text-[10px] font-bold text-primary uppercase tracking-[0.2em] mt-4 truncate">{doc.filename}</p>
             {privacy && doc.textByPage && (
@@ -657,8 +672,8 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
 
           {narrow && issuesPanel}
 
-          <div className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
-            <div className="flex flex-wrap justify-between items-center mb-6 gap-x-4 gap-y-2">
+          <div id="doc-fields" className="scroll-mt-32 phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div className="flex flex-wrap justify-between items-center mb-6 max-md:mb-3 gap-x-4 gap-y-2">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">Extracted Fields</p>
                 <p className="text-xl font-headline font-bold mt-1">{found.length} of {doc.fields.length} found</p>
@@ -680,14 +695,14 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
                 const isSelected = f.key === selectedFieldKey;
                 const flagged = issueKeys.get(f.key);
                 return (
-                  <li key={f.key} ref={narrow && isSelected ? rowRef : undefined} className="scroll-mt-24">
+                  <li key={f.key} ref={narrow && isSelected ? rowRef : undefined} className="scroll-mt-24 max-md:scroll-mt-32">
                     <button
                       onClick={() => onSelectField(isSelected ? null : f.key)}
                       aria-pressed={isSelected}
                       aria-label={`${f.label}: ${value ?? (f.status === 'needs_review' ? 'needs OCR review' : 'missing')}, ${percent(f.confidence)} confidence${f.page ? `, page ${f.page}` : ''}`}
                       className={cn(
                         'w-full text-left grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-x-3 gap-y-1 sm:gap-3 px-4 py-3 rounded-2xl border transition-all',
-                        isSelected ? 'bg-surface-container-high border-primary/30' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-primary/30'
+                        isSelected ? 'bg-surface-container-high border-primary/30' : 'phone-row bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-primary/30'
                       )}
                       data-testid="field-row"
                     >
@@ -730,12 +745,12 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
           </div>
 
           {doc.tables.map((t, ti) => (
-            <div key={ti} className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div key={ti} id={ti ? undefined : 'doc-tables'} className="scroll-mt-32 phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
               <div className="flex justify-between items-center mb-4">
                 <p className="text-xl font-headline font-bold">{t.title}</p>
                 {t.page && <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">p.{t.page}</span>}
               </div>
-              <div className="overflow-x-auto -mx-6 px-6 md:mx-0 md:px-0">
+              <div className="overflow-x-auto max-md:-mx-[1.125rem] max-md:px-[1.125rem]">
                 <table className="w-full text-sm">
                   <thead>
                     <tr>
@@ -757,7 +772,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
           ))}
 
           {doc.entities.length > 0 && (
-            <div className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
+            <div id="doc-entities" className="scroll-mt-32 phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">Entities</p>
               {Object.entries(entityGroups).map(([type, list]) => (
                 <div key={type}>
@@ -784,7 +799,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
         </div>
 
         {/* ─── Right: source panel and issues ───────────────── */}
-        <div ref={sideRef} className="lg:col-span-5 space-y-8 lg:sticky lg:top-28 min-w-0 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-[32px] lg:pb-2" data-testid="side-column">
+        <div ref={sideRef} className="lg:col-span-5 space-y-8 max-md:space-y-4 lg:sticky lg:top-28 min-w-0 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-[32px] lg:pb-2" data-testid="side-column">
           {!narrow && <div ref={panelSlot} className="scroll-mt-24" />}
           {!narrow && issuesPanel}
 

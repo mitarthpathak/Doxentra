@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { motion } from 'motion/react';
+import { tick, usePhone } from '../lib/phone';
 import { cn } from '../lib/utils';
 import { apiFetch } from '../lib/api';
 import { setProcessingBusy } from '../lib/processingMode';
@@ -43,6 +44,8 @@ async function eachLimited<T>(items: T[], limit: number, fn: (item: T, index: nu
 }
 
 export function UploadZone({ onDocumentsReady, setUploads }: UploadZoneProps) {
+  const phone = usePhone();
+  const camera = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -241,8 +244,63 @@ export function UploadZone({ onDocumentsReady, setUploads }: UploadZoneProps) {
     disabled: loading,
   });
 
+  /** A picture from the phone's camera goes through the same checks as a chosen file. */
+  const onPhoto = (file: File | undefined) => {
+    if (!file) return;
+    const problem = isHeicFile(file) ? 'HEIC photos are not supported. Please export them as JPG or PNG.' : validator(file)?.message;
+    if (!problem) return void handleFiles([file]);
+    setNotice(null);
+    setError(problem);
+  };
+
   const active = [...tracked.current.values()].find(item => item.status === 'uploading' || item.status === 'analyzing');
   const step = active ? uploadStepIndex(active) : 0;
+
+  if (phone) {
+    const percent = Math.round(overall?.percent ?? active?.progress ?? 0);
+    return (
+      <div {...getRootProps()} className="relative overflow-hidden rounded-[32px] bg-[#070d1d] text-white shadow-[0_28px_56px_-28px_rgba(8,47,73,0.9)]" data-testid="upload-zone">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(70%_60%_at_20%_10%,rgba(8,145,178,0.5),transparent),radial-gradient(70%_60%_at_90%_80%,rgba(124,58,237,0.5),transparent)]" />
+        <input {...getInputProps()} data-testid="file-input" />
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden data-testid="camera-input" onClick={e => e.stopPropagation()}
+          onChange={e => { onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+        <div className="relative p-4 space-y-4">
+          <div className="relative h-60 [@media(height<44rem)]:h-48 flex items-center justify-center">
+            {['left-0 top-0 border-l-[3px] border-t-[3px] rounded-tl-[22px]', 'right-0 top-0 border-r-[3px] border-t-[3px] rounded-tr-[22px]', 'left-0 bottom-0 border-l-[3px] border-b-[3px] rounded-bl-[22px]', 'right-0 bottom-0 border-r-[3px] border-b-[3px] rounded-br-[22px]'].map(corner => (
+              <span key={corner} aria-hidden="true" className={cn('absolute w-9 h-9 border-white/85', corner)} />
+            ))}
+            <div aria-hidden="true" className={cn('relative w-28 h-36 [@media(height<44rem)]:h-32 rounded-xl bg-white p-3 space-y-2 shadow-2xl transition-transform duration-500', !loading && '-rotate-3')}>
+              <span className="block h-2 w-1/2 rounded bg-slate-800" />
+              {[90, 75, 85, 60, 80].map((w, i) => <span key={w} className={cn('block h-1.5 rounded transition-colors duration-500', loading && percent > i * 20 ? 'bg-cyan-500' : 'bg-slate-200')} style={{ width: `${w}%` }} />)}
+              <span className="absolute right-3 bottom-3 h-3 w-9 rounded bg-slate-300" />
+            </div>
+            <span aria-hidden="true" className="scan-sweep absolute inset-x-3 h-0.5 rounded-full bg-cyan-300 shadow-[0_0_22px_4px_rgba(34,211,238,0.75)]" />
+          </div>
+          {loading ? (
+            <div className="text-center pb-1">
+              <p className="text-5xl font-headline font-bold tracking-tight tabular-nums">{percent}<span className="text-2xl text-white/60">%</span></p>
+              <h3 className="mt-1 font-headline font-bold text-lg">{batch ? `Processing ${batch.index} of ${batch.total}...` : 'Processing Document...'}</h3>
+              <p className="text-sm text-slate-300 mt-0.5" aria-live="polite">{active?.stage ? `Step ${step + 1} of ${UPLOAD_STEPS.length}: ${UPLOAD_STEPS[step].title}` : 'Preparing your document'}</p>
+              {active?.pageProgress && <p className="text-xs text-cyan-300 mt-1" data-testid="active-page-progress">{active.pageProgress.pagesCompleted} / {active.pageProgress.pageCount} pages completed</p>}
+              {overall && <p className="text-xs text-slate-400 mt-1" data-testid="batch-progress">{overall.done} of {overall.total} done{overall.failed ? ` · ${overall.failed} failed` : ''}</p>}
+              <div className="mt-4 h-1.5 rounded-full bg-white/15 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-violet-400 transition-all duration-500" style={{ width: `${percent}%` }} /></div>
+            </div>
+          ) : (
+            <>
+              {(error || notice) && <p role={error ? 'alert' : 'status'} className={cn('rounded-2xl px-4 py-3 text-sm font-medium wrap-anywhere', error ? 'bg-red-500/20 text-red-100' : 'bg-amber-400/20 text-amber-100')}>{error || notice}</p>}
+              <button type="button" onClick={e => { e.stopPropagation(); tick(); camera.current?.click(); }} className="w-full h-[3.75rem] rounded-[20px] bg-white text-slate-950 text-lg font-bold flex items-center justify-center gap-2.5 active:scale-[0.97] transition-transform">
+                <span aria-hidden="true" className="material-symbols-outlined text-2xl">photo_camera</span>Take a photo
+              </button>
+              <button type="button" className="w-full h-13 rounded-[20px] bg-white/12 font-semibold flex items-center justify-center gap-2 active:scale-[0.97] transition-transform">
+                <span aria-hidden="true" className="material-symbols-outlined text-xl">upload_file</span>Choose files
+              </button>
+              <p className="text-center text-xs text-slate-400">PDF, JPG, PNG or WEBP · up to {maxSizeMb} MB · {MAX_FILES} files at a time</p>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div {...getRootProps()} className={cn('relative group w-full', loading ? 'cursor-wait' : 'cursor-pointer')} data-testid="upload-zone">
