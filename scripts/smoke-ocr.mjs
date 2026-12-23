@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { TEST_FONT } from '../server/test/helpers/testFont.js';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +16,7 @@ const lines = ['TAX INVOICE', `Invoice number: ${invoiceNumber}`, 'Invoice date:
   'Seller name: Demo Traders', 'Buyer name: Sample Customer', 'Subtotal: INR 500', 'Total: INR 500'];
 const canvas = createCanvas(1200, 700); const ctx = canvas.getContext('2d');
 ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1200, 700);
-ctx.fillStyle = '#000'; ctx.font = '42px Arial';
+ctx.fillStyle = '#000'; ctx.font = `42px ${TEST_FONT}`;
 lines.forEach((line, i) => ctx.fillText(line, 35, 65 + i * 90));
 const image = canvas.toBuffer('image/png');
 const request = async (path, init = {}, mode = 'deep') => {

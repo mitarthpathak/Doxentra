@@ -197,7 +197,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
         <div className="text-center py-24 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
           <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">plagiarism</span>
           <p className="text-slate-500 font-medium mb-5">No document yet. Upload a PDF, scan or photo to extract its information.</p>
-          <button onClick={onUploadClick} className="px-5 py-2.5 bg-primary text-white text-sm font-bold rounded-xl hover:opacity-90">
+          <button onClick={onUploadClick} className="px-5 py-2.5 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90">
             Upload a Document
           </button>
         </div>
@@ -524,7 +524,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
                 aria-pressed={d.id === doc.id}
                 className={cn(
                   'flex items-center gap-2 px-3 py-2 lg:py-1.5 rounded-full text-[10px] font-bold uppercase transition-colors max-w-[220px] shrink-0 md:shrink',
-                  d.id === doc.id ? 'bg-primary text-white' : 'bg-primary/10 text-primary hover:bg-primary/20'
+                  d.id === doc.id ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary hover:bg-primary/20'
                 )}
               >
                 <span className="material-symbols-outlined text-sm">description</span>
@@ -562,7 +562,7 @@ export function DocumentScreen({ doc, recentDocs, selectedFieldKey, onSelectFiel
               aria-pressed={masked}
               className={cn(
                 'flex items-center gap-2 px-3 py-2 lg:py-1.5 rounded-full text-[10px] font-bold uppercase transition-colors',
-                masked ? 'bg-primary text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 hover:bg-slate-200'
+                masked ? 'bg-primary text-on-primary' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 hover:bg-slate-200'
               )}
               data-testid="mask-toggle"
             >

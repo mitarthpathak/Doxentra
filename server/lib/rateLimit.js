@@ -1,11 +1,13 @@
 /**
- * Small fixed-window, per-IP rate limiter (per server instance).
+ * Small fixed-window rate limiter (per server instance), per IP by default.
+ * keyOf(req) counts something else; requests it returns nothing for are free.
  */
-export function rateLimit({ windowMs, max, message }) {
+export function rateLimit({ windowMs, max, message, keyOf }) {
   const hits = new Map();
   return (req, res, next) => {
     const now = Date.now();
-    const key = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+    const key = keyOf ? keyOf(req) : req.ip || req.headers['x-forwarded-for'] || 'unknown';
+    if (!key) return next();
     let entry = hits.get(key);
     if (!entry || entry.reset <= now) {
       entry = { count: 0, reset: now + windowMs };

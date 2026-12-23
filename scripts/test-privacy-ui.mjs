@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { launchOptions } from './lib/browser.mjs';
 import { fallbackExtract } from '../server/lib/extract.js';
 import { finalizeExtraction } from '../server/lib/pipeline.js';
-const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const browser = await chromium.launch({ headless: true, executablePath: process.env.DOXENTRA_BROWSER_EXECUTABLE || (existsSync(chrome) ? chrome : undefined) });
+const browser = await chromium.launch(launchOptions());
 try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   const errors = [], external = [];

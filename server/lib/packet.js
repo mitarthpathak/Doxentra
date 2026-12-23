@@ -30,7 +30,9 @@ export function packetReview(packet, docs, policyDoc = null, now = new Date()) {
   for (const { documentId, twin } of changes) if (twin.review?.status !== 'approve') tasks.push({ kind: 'change', status: twin.review?.status || 'unreviewed', priority: 1,
     message: `${twin.changes.length} change(s) in ${byId.get(documentId).filename} compared with ${twin.previousFilename}.`, evidence: { documentId, fieldKey: twin.changes[0]?.key } });
   tasks.sort((a, b) => a.priority - b.priority || a.message.localeCompare(b.message));
-  return { id: String(packet._id), title: packet.title, documentIds: packet.documentIds, policyId: packet.policyId,
+  // Documents deleted after the case was saved are reported, not silently dropped.
+  return { id: String(packet._id), title: packet.title, documentIds: members.map(doc => String(doc._id)), policyId: policyDoc ? packet.policyId : null,
+    missingDocuments: packet.documentIds.length - members.length,
     documents: members.map(doc => ({ id: String(doc._id), filename: doc.filename, title: doc.extraction?.title, docType: doc.extraction?.docType })),
     policy: policyDoc ? { id: String(policyDoc._id), filename: policyDoc.filename, requirements } : null,
     checklist, changes, tasks, counts: { urgent: tasks.filter(t => t.priority === 0).length, attention: tasks.filter(t => t.priority === 1).length, verify: tasks.filter(t => t.priority === 2).length },

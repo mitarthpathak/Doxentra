@@ -94,8 +94,9 @@ export function toDocumentSummary(doc) {
 const csvCell = v => {
   if (v == null) return '';
   const s = Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  // Neutralise spreadsheet formulas (=, +, -, @ at the start).
-  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
+  // Neutralise spreadsheet formulas (=, +, -, @ at the start). Only a plain
+  // negative number or percentage is exempt: "-2+3+cmd|..." is still a formula.
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^-\d[\d,]*(\.\d+)?%?$/.test(s) ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
@@ -125,6 +126,21 @@ export function toCsv(doc, { redact = false } = {}) {
     ]),
   ];
   return '\uFEFF' + [header, ...rows].map(r => header.map((_, i) => csvCell(r[i])).join(',')).join('\r\n') + '\r\n';
+}
+
+/** CSV of many documents: one row each, one column per field any of them has. */
+export function toCsvTable(docs, { redact = false } = {}) {
+  const views = docs.map(d => (redact ? redactDocument(toDocumentResponse(d)) : toDocumentResponse(d)));
+  const columns = new Map(); // field key → heading
+  for (const v of views) for (const f of v.fields) if (f.value != null && !columns.has(f.key)) columns.set(f.key, f.label || f.key);
+  const created = v => (v.createdAt ? new Date(v.createdAt).toISOString() : '');
+  const header = ['Filename', 'Type', 'Title', 'Uploaded', 'Confidence', 'Review', 'Errors', 'Warnings', ...columns.values()];
+  const rows = views.map(v => {
+    const values = new Map(v.fields.map(f => [f.key, f.value]));
+    return [v.filename, v.docTypeLabel || v.docType, v.title, created(v), v.overallConfidence, v.review.status, v.issueCounts.error, v.issueCounts.warning,
+      ...[...columns.keys()].map(key => values.get(key))];
+  });
+  return '\uFEFF' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
 /** JSON export: the full document without stored page text (redact: personal data masked). */

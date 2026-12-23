@@ -97,7 +97,7 @@ export function StatusPanel({ uploads }: { uploads: UploadStatus[] }) {
                     className={cn('flex items-start gap-2 rounded-lg px-2 py-2 min-w-0',
                       state === 'active' ? 'bg-primary/10 text-primary' : state === 'failed' ? 'bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-300' : state === 'done' ? 'text-emerald-700' : 'text-slate-400')}>
                     <span aria-hidden="true" className={cn('flex items-center justify-center w-5 h-5 shrink-0 rounded-full text-[10px] font-bold',
-                      state === 'active' ? 'bg-primary text-white animate-pulse' : state === 'done' ? 'bg-emerald-100' : state === 'failed' ? 'bg-red-200' : 'bg-slate-100 dark:bg-slate-700')}>
+                      state === 'active' ? 'bg-primary text-on-primary animate-pulse' : state === 'done' ? 'bg-emerald-100' : state === 'failed' ? 'bg-red-200' : 'bg-slate-100 dark:bg-slate-700')}>
                       {state === 'done' ? '✓' : state === 'failed' ? '×' : index + 1}
                     </span>
                     <div className="min-w-0 text-[11px]">

@@ -56,6 +56,30 @@ if (!uri) {
     });
   });
 
+  test('accounts (MongoDB backend)', async t => {
+    const { runAccountSuite } = await import('./helpers/accountSuite.js');
+    await runAccountSuite(t, { base: `http://127.0.0.1:${server.address().port}/api` });
+  });
+
+  test('cases (MongoDB backend)', async t => {
+    const { runPacketSuite } = await import('./helpers/packetSuite.js');
+    await runPacketSuite(t, { base: `http://127.0.0.1:${server.address().port}/api` });
+  });
+
+  test('insights and bulk export (MongoDB backend)', async () => {
+    const assert = (await import('node:assert/strict')).default;
+    const { saveGraph } = await import('../lib/db.js');
+    const base = `http://127.0.0.1:${server.address().port}/api`;
+    const headers = { 'x-guest-id': 'mongo_insights_1234567890123' };
+    await saveGraph({ filename: 'bill.pdf', guestId: headers['x-guest-id'], source: 'ai', extraction: { docType: 'invoice', title: 'Bill', issues: [], pageCount: 1, overallConfidence: 0.9,
+      fields: [{ key: 'total_amount', label: 'Total', value: 'Rs. 250' }, { key: 'due_date', label: 'Due', value: '01/01/2099' }] } });
+    const insights = await (await fetch(`${base}/insights`, { headers })).json();
+    assert.equal(insights.spend.total, 250);
+    assert.equal(insights.deadlines[0].date, '2099-01-01');
+    assert.match(await (await fetch(`${base}/documents/export?format=csv`, { headers })).text(), /bill\.pdf,.*Rs\. 250/);
+    assert.match(await (await fetch(`${base}/deadlines.ics`, { headers })).text(), /DTSTART;VALUE=DATE:20990101/);
+  });
+
   test('review and audit trail (MongoDB backend)', async () => {
     const assert = (await import('node:assert/strict')).default;
     const { readFileSync } = await import('node:fs');

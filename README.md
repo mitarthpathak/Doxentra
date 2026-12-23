@@ -1,247 +1,146 @@
-# ⬡ Doxentra — Intelligent Document Analysis & Knowledge Engine
+# Doxentra
 
-## Review workflows
+Doxentra turns invoices, marksheets, certificates, ID cards, notices and scans into checked, searchable data. It reads each document, validates what it read, compares documents with each other, and shows a person what still needs a decision, always with the place on the page the value came from.
 
-Upload two versions of the same invoice to see **Document Twin + Change Radar** on the newer document. Doxentra matches by invoice number and seller, shows changed extracted fields with both original pages, and lets a reviewer approve the changes or mark them for review. The decision is added to the document audit trail. Changes are flags for review, not proof of fraud.
+It is built for Indian documents: Aadhaar, PAN and GSTIN checks, GST arithmetic, and Hindi and English text.
 
-Open **Packets** to build a checklist from an uploaded circular or eligibility rule. Every checklist item keeps a verified quote and page/line from the rule. Select student documents and create a case to see missing proof, mismatches, expired certificates, uncertain fields, cross document conflicts, and version changes in priority order. Open any finding to inspect its original source or correct a field. Returning to the case refreshes the findings from the current values.
+![An invoice with its summary, confidence and the errors found](docs/screenshots/document.png)
 
-For a quick demo, upload `samples/workflow-invoice-v1.pdf` and then `samples/workflow-invoice-v2.pdf`; open the second invoice to review the total and bank account changes. Upload `samples/workflow-eligibility-circular.pdf`, open **Packets**, build its checklist, then add the marksheet and certificate from `samples/` to a case.
-    
-    > Transform static documents, scanned IDs, marksheets, and multi-page PDFs into
-  structured, validated intelligence graphs, automated quizzes, and conversational
-  insights.
-    
-    Doxentra is a production-grade document intelligence platform designed to handle messy
-  real-world scans, multi-page PDFs, and multilingual Indian documents (Aadhaar, PAN,
-  GSTIN, marksheets, invoices). Built with a pure Google Gemini pipeline and
-  dual-key pooling, Doxentra performs page OCR, structured reasoning,
-  algorithmic checksum validation, cross-document conflict detection,
-  and interactive knowledge graphs.
-    
-    ---
-    
-    ## ⚡ Key Highlights
-    
-    - **Gemini Three-Stage Pipeline:** Parallel Gemini page OCR, text-only reasoning
-  and algorithmic validation, followed by selective vision re-verification.
-  Clean embedded PDF text skips OCR. Rate-limited jobs wait for quota recovery.
-    - **Dual-Key Gemini Pooling:** Automatic round-robin load balancing and instant 429
-  rate-limit failover across multiple Google AI Studio keys.
-    - **Direct-to-Cloud Uploads (50 MB):** Direct pre-signed uploads straight to
-  Supabase Storage, bypassing serverless request body limits (Vercel 4.5 MB).
-    - **Indian Document Specialist:** Built-in Verhoeff checksum algorithm for Aadhaar,
-  format validation for PAN & GSTIN, and bilingual Hindi/English OCR + transliteration.
-    - **Asynchronous Resilient Job Queue:** Background job leasing with optimistic
-  locking, multi-page PDF chunking, page-level checkpoints, and client polling.
-    - **DNS & Network Resilience:** Integrated fallback engine with public DNS
-  (Google/Cloudflare) and DNS-over-HTTPS (DoH) for reliable Atlas & Supabase
-  connectivity.
-    - **Privacy & Security:** Automated PII masking (Aadhaar numbers, emails, phones)
-  with human-in-the-loop audit logs.
-    - **Interactive Knowledge Surfaces:** D3-powered entity relationship graphs,
-  learning roadmaps, and auto-generated quizzes from document contents.
-    
-    ---
-    
-    ## 🏗️ Architecture & Pipeline Flow
-    
-  [ User Upload (PDF / Image) ]
-  │
-  ▼
-  [ 1. Direct-to-Cloud Storage ] ──► Uploads raw binary to Supabase Storage (< 50MB)
-  │
-  ▼
-  [ 2. Async Job Queue ] ──────────► Enqueues job in MongoDB / In-Memory with state
-  tracking
-  │
-  ▼
-  ┌───────┴────────────────────────┐
-  ▼                                ▼
-  [ Clean Embedded PDF Text ]     [ Scanned PDF Page / Image ]
-  │                                │
-  │ (pdf-parse, skip OCR)           │ (Parallel Concurrency 3)
-  ▼                                ▼
-  [ Page-Tagged Text ]            [ Gemini Vision Key Pool ]
-  │                                │ (Switch keys on 429)
-  └───────┬────────────────────────┘
-  │
-  ▼
-  [ Stage 2: Gemini Text-Only (Dual-Key Pool) ]
-  • Classification & Field Normalization
-  • Checksum Verification (Aadhaar Verhoeff, PAN, GSTIN)
-  • Cross-Document Conflict Detection
-  • Concept Graph & Quiz Generation
-  │
-  ▼ (Optional: Selective Re-verification on low-confidence fields)
-  [ Stage 3: Targeted Vision Check ]
-  │
-  ▼
-  [ MongoDB Metadata Cache ] ────► Serves Interactive UI, Graph & Search
-    
-    ---
-    
-    ## 🛠️ Tech Stack
-    
-    - **Frontend:** React 19, TypeScript, Tailwind CSS v4, Motion (Framer Motion), D3-
-  force, Lucide React, PDF.js
-    - **Backend:** Node.js (ESM), Express 5, Mongoose 9, Multer, Undici
-    - **AI & Vision:** Google Gemini API (`@google/genai`) with round-robin key pooling
-    - **Database & Storage:** MongoDB Atlas (Metadata, Jobs, Extractions) + Supabase
-  Storage (Original Binaries)
-    - **Validation Engine:** Verhoeff algorithm, ISO 7064, date parsers, regex
-  catalogues
-    
-    ---
-    
-    ## 🚀 Getting Started
-    
-    ### Prerequisites
-    
-    - Node.js >= 20.x
-    - MongoDB connection string (Atlas or Local)
-    - Google AI Studio API Key ([aistudio.google.com](https://aistudio.google.com/))
-    - Supabase Project URL & Secret Key (Optional, for files > 4 MB)
-    
-    ### Installation
-    
-    1. **Clone the repository:**
-       ```bash
-       git clone https://github.com/mitarthpathak/Doxentra.git
-       cd Doxentra
+## What it does
 
-  2. Install dependencies:
-    npm install
-    cd server && npm install && cd ..
+| | |
+| --- | --- |
+| **Extract** | Fields, tables, summary and entities from PDFs and images, each with a confidence score and its source on the page |
+| **Validate** | Aadhaar (Verhoeff), PAN and GSTIN checks, invoice and marksheet arithmetic, GST rates, date order, missing fields |
+| **Compare** | Conflicts between documents, duplicate invoice numbers, and changes between two versions of an invoice |
+| **Review** | Correct, approve or flag; every change goes to an audit trail and can be reset |
+| **Insights** | What needs attention first, coming deadlines (with calendar export), invoice spend by month and seller, extraction quality |
+| **Packets** | A checklist built from a circular or rule, checked against a person's documents: missing proof, mismatches, expired certificates |
+| **Search and ask** | Search every document, or ask a question and get an answer with citations |
+| **Concept maps** | A map, entity graph and quiz for each document |
+| **Privacy** | High-Privacy Mode reads and masks documents without any cloud AI, database or storage call |
 
-  3. Configure Environment Variables:
-  Create a .env file in the server/ directory:
-    # AI Credentials
-    GEMINI_API_KEY=your_gemini_api_key_1
-    GEMINI_API_KEY_2=your_gemini_api_key_2  # Optional: For dual-key pooling
-    
-    # Database
-    MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.
-  net/doxentra?appName=Cluster0
-    
-    # Object Storage (Supabase)
-    SUPABASE_URL=https://<your-project>.supabase.co
-    SUPABASE_SECRET_KEY=sb_secret_your_secret_key
-    SUPABASE_BUCKET=documents
-    
-    # Security & Server
-    AUTH_SECRET=your_32_byte_random_secret
-    PORT=3001
+![Insights: documents that need attention, deadlines and spend](docs/screenshots/insights.png)
 
-  4. Run the Development Server:
-    npm run dev
+Everything works without an account; documents then belong to the browser. Signing in moves them to the account, where the profile, password, sessions, a full data export and deletion are under **Account and data**.
 
-      • Client: http://localhost:5173
-      • API Server: http://localhost:3001
+Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> anywhere to open a document or a screen.
 
-  ──────
-  ## 🧪 Testing & Benchmarks
+## Run it
 
-  Run server unit & integration tests:
+You need Node.js 20.9 or later. A [Google AI Studio key](https://aistudio.google.com/apikey) is needed for cloud reading; MongoDB and Supabase are optional.
 
-    npm run test
-
-  Run extraction accuracy & latency benchmarks against ground-truth datasets:
-
-    npm run benchmark
-    npm run benchmark:gemini -- --only a,f,g --repeat 3
-    npm run benchmark:gemini -- --replay --only a,f,g
-
-  Pipeline configuration, quota recovery, and benchmark scope:
-  [Gemini pipeline](docs/gemini-pipeline.md).
-  ──────
-  ## 📂 Project Structure
-
-    Doxentra/
-    ├── server/
-    │   ├── index.js            # Express server entry point
-    │   ├── routes/             # REST endpoints (jobs, upload, extract, search, etc.)
-    │   ├── models/             # Mongoose schemas (Graph, Job, User, StoredFile)
-    │   └── lib/
-    │       ├── ai.js           # Multi-model Gemini client & retry engine
-    │       ├── db.js           # MongoDB connection & in-memory fallback
-    │       ├── dns-fallback.js # Public DNS & DoH resolution resilience
-    │       ├── jobs.js         # Async job queue & optimistic lease locks
-    │       ├── pdfChunks.js    # Multi-page PDF chunking & checkpointing
-    │       ├── storage.js      # Storage driver abstraction (Supabase / Mongo / RAM)
-    │       └── validate.js     # Aadhaar Verhoeff, PAN, GSTIN & date checks
-    ├── src/                    # React 19 Frontend
-    │   ├── components/         # UI components, Graph visualizer, UploadZone
-    │   ├── lib/                # Client API helpers & upload upload targets
-    │   └── App.tsx             # Main client application
-    └── docs/                   # Product specifications & architectural docs
-  ──────
-  ## 🔒 Privacy & Compliance
-
-  • Sensitive document numbers (Aadhaar, PAN, emails, phone numbers) are masked by
-  default on exports and visualization surfaces.
-  • Documents are partitioned by user identity or ephemeral guest workspaces.
-  • Human review modifications are logged to an append-only audit trail.
-  ──────
-## Independent OCR agreement and confidence review
-
-Images and scanned/unreliable PDF pages now run through **Tesseract and PaddleOCR** locally. The engine interface is `extract({data, mimeType}, {timeoutMs, signal}) -> {text, words, lines, confidenceGranularity}` in `server/lib/ocr/engines.js`; boxes use `[ymin,xmin,ymax,xmax]` on a 0–1000 page scale. More engines can be registered there. Text PDFs keep their existing extraction path. Gemini remains the default document reasoning engine; the local cross-check does not require another API key or cloud OCR call. [Tesseract documentation](https://github.com/naptha/tesseract.js) and [PaddleOCR Node wrapper](https://github.com/gutenye/ocr).
-
-Field comparison normalizes case/spacing and uses fuzzy text matching. Digit changes are compared strictly. Agreement is supporting evidence, **not a guarantee of accuracy**; even three-engine majority hints leave disagreements in review. Missing engine readings or unknown confidence never count as agreement. A failed/timed-out engine is logged without document contents, and successful readings are retained.
-
-Word/character scores are aggregated conservatively using the minimum, so a weak digit cannot disappear in an average. Paddle exposes native **line** confidence; that granularity is recorded instead of inventing character probabilities. Fields below the threshold or with disagreements are first cropped, upscaled, converted to grayscale, denoised and binarised, then read by both engines again. Retry limits or an exhausted request budget leave explicit review reasons. One confident engine cannot resolve a cross-check by itself.
-
-Unresolved fields have `value: null`, retain all original/reprocessed candidates (including the provisional extractor reading), and appear in the API's `needs_review` list with their page/bbox. The **OCR review** card opens the existing field review form: compare the original source crop and candidates, choose a candidate or enter a correction, and save. The full page is available on demand. Corrections are audited; reset restores the pending machine state. Privacy mode masks candidate values and keeps original image crops unavailable; use the supplied bbox with your original document.
-
-Fields keep the existing schema and add:
-
-```json
-{
-  "field": "total_amount",
-  "value": "INR 500",
-  "candidates": [
-    {"engine": "tesseract", "value": "INR 500", "confidence": 0.98, "attempt": 0},
-    {"engine": "paddle", "value": "INR500", "confidence": 0.99, "attempt": 0}
-  ],
-  "agreement": true,
-  "agreementState": "agreed",
-  "confidence": 0.98,
-  "status": "accepted"
-}
+```bash
+git clone https://github.com/mitarthpathak/Doxentra.git
+cd Doxentra
+npm install
+npm install --prefix server
+cp server/.env.example server/.env   # then add GEMINI_API_KEY
+npm run dev
 ```
 
-`status` is `accepted`, `reprocessed` (accepted after retry), or `needs_review`. For cross-checked fields, `confidence` is the aggregate OCR confidence; `extractionConfidence` preserves the previous model/quote/validation score. A human correction follows the existing convention of confidence 1. The document's overall score gives withheld fields zero weight. JSON and CSV exports include OCR status and candidates. Summaries, tables and concept maps remain the existing extractor's output; their contents may still be provisional when a field needs review.
+The app is on http://localhost:5173 and the API on http://localhost:3001.
 
-Configure `server/.env` (defaults below). OCR settings participate in cache/checkpoint keys:
+To try the whole app **without any key**, use canned answers for the files in `samples/`:
 
-| Setting | Default | Purpose |
+```bash
+node scripts/mock-api.mjs   # instead of the real API
+npm run client              # in a second terminal
+```
+
+### Things to try
+
+- **Changes between versions:** upload `samples/workflow-invoice-v1.pdf`, then `samples/workflow-invoice-v2.pdf`, and open the second one. The total and the bank account changed.
+- **A packet:** upload `samples/workflow-eligibility-circular.pdf` with the marksheet and certificate from `samples/`, open **Packets**, build the checklist and create a case.
+- **Conflicts:** upload `a-invoice-digital.pdf` and `j-invoice-duplicate-number.pdf`.
+
+## Settings
+
+Set these in `server/.env`, or in the Vercel project. [`server/.env.example`](server/.env.example) lists them all.
+
+| Variable | Needed | Purpose |
 | --- | --- | --- |
-| `OCR_CROSSCHECK_ENABLED` | `1` | Use `0` for the previous OCR behavior. |
-| `OCR_ENGINES` | `tesseract,paddle` | Comma-separated independent engines. A single surviving engine requires review. |
-| `OCR_CONFIDENCE_THRESHOLD` | `0.80` | Minimum native score for text fields/tokens. |
-| `OCR_DIGIT_CONFIDENCE_THRESHOLD` | `0.95` | Minimum for amounts, dates, IDs, account/phone numbers and other digit-containing fields; never weaker than the text threshold. |
-| `OCR_FUZZY_THRESHOLD` | `0.92` | Minimum text similarity; changed digits cannot pass fuzzy matching. |
-| `OCR_ENGINE_TIMEOUT_MS` | `20000` | Maximum time per engine call, also bounded by the request deadline. |
-| `OCR_REPROCESS_ENABLED` | `1` | Retry uncertain regions before manual review. |
-| `OCR_VALIDATION_ENABLED` | `1` | Withhold agreed OCR values that fail format, checksum or consistency rules. Use `0` to keep rule warnings without the OCR validation gate. |
-| `OCR_MAX_REPROCESS_FIELDS` | `8` | Maximum crop retries per file/chunk. |
+| `GEMINI_API_KEY` | For cloud reading | Google AI Studio key. `GEMINI_API_KEY_1`, `_2`, … add more keys to the pool |
+| `MONGO_URI` | Recommended | Without it, data is kept in memory and lost on restart |
+| `AUTH_SECRET` | Recommended | Long random string that signs login tokens |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Optional | Direct uploads up to 50 MB. Without them, uploads on Vercel are limited to 4 MB |
+| `CORS_ORIGIN` | Optional | Only if the web app is served from another origin |
+| `OCR_STRICT_REVIEW_ENABLED` | Optional | `1` makes two local OCR engines agree before a value is accepted ([details](docs/ocr-review.md)) |
+| `DOXENTRA_PRIVACY_ONLY` | Optional | `1` forces High-Privacy Mode for a local installation |
 
-Install with `npm install` and `npm install --prefix server`, then `npm run dev`. Paddle's ONNX models arrive with its npm dependency; neither local engine downloads models at runtime. Node **20.9+** is required by the image dependency. Models/recognition coverage differ; unsupported scripts or missed regions require review.
+## How it works
 
-The Vercel server build runs `npm run build` in `server/` to trace both worker entrypoints and bundle their JavaScript, models, WASM and platform-specific native dependencies in `.ocr-runtime/`. Check the standalone bundle with `npm run build --prefix server` followed by `node server/scripts/check-ocr-runtime.mjs`; this runs both engines outside the repository so missing modules cannot resolve from local dependencies. `GET /api/health?ocr=1` reports the deployed revision and whitelisted runtime asset checks. New uploads bypass cached extractions whose OCR engines failed.
+```mermaid
+flowchart TD
+  U[PDF or image] --> S[Store the original<br/>Supabase, MongoDB or memory]
+  S --> J[Job queue<br/>leases, chunks, checkpoints]
+  J --> T{Usable text in the PDF?}
+  T -- yes --> P[Page text]
+  T -- no --> O[Gemini page OCR<br/>local Tesseract as fallback]
+  O --> P
+  P --> R[Gemini reasoning<br/>type, fields, summary, concepts]
+  R --> V[Validation in code<br/>checksums, arithmetic, dates]
+  V --> C[Selective second look at doubtful fields]
+  C --> D[(Documents)]
+  D --> X[Cross-checks, insights, packets, search, review]
+```
 
-Run `npm test`, `npm run lint`, `npm run build`, and `npm run test:ui` (Vite must be running). Existing regression fixtures explicitly disable cross-checks; new `server/test/ocr*.test.js` cases exercise agreement, disagreement, weak digits, retry, failures, masking, cache/page coordinates and the real two-engine upload/review API. `server/test/offlineOcr.test.js` also runs both engines on a real synthetic image; `scripts/test-ocr-ui.mjs` checks the manual UI.
+- [Gemini pipeline](docs/gemini-pipeline.md): stages, key pool, quota recovery, benchmarks
+- [OCR review](docs/ocr-review.md): two-engine agreement and its settings
+- [Processing modes](docs/privacy-mode.md): what High-Privacy Mode does and does not guarantee
 
-Cross-checked fields also include `validation: {passed, rule, rules}` and `steps_applied` (the extraction engine, OCR engines, `rescan`, `validator`, and `manual_review` when used). `passed: null` means validation was disabled or no value was available to check. An agreed reading can fail a checksum: its value is then withheld, its checked candidate is retained, and its status becomes `needs_review`. A reviewer can still record what the original document actually says; its rule warning remains if the manually reviewed value is invalid. Reset restores the machine state and validation evidence.
+```
+src/              React 19 + TypeScript web app
+  components/     screens, dialogs and charts
+  lib/            API client, routing, theme, uploads
+server/           Express 5 API (ES modules)
+  routes/         one file per area
+  lib/            pipeline, validation, cross-checks, insights, storage
+  models/         Mongoose schemas
+  test/           node:test suites and fixtures
+samples/          synthetic documents with ground truth
+scripts/          mock API, browser checks, benchmarks
+```
 
-### Measure each OCR stage
+## API
 
-`npm run benchmark:ocr -- --replay --only e,f` evaluates a fixed Gemini fixture baseline with **real** Tesseract/Paddle reads, crop retries, and validation. Omit `--replay` to use live Gemini. Select samples by prefix or full filename with `--only`; point `--samples` at another folder containing files and `ground-truth.json` in the same `{documents: {filename: {docType, fields}}}` format. Replay mode requires matching fixtures in `server/test/fixtures/gemini`.
+Every route is under `/api`. Send `Authorization: Bearer <token>` for an account, or `X-Guest-Id` for a guest workspace. `X-Processing-Mode: privacy` selects High-Privacy Mode.
 
-The JSON and Markdown reports in `docs/benchmark/ocr-stages-{replay,live}.*` compare Gemini only, cross-check, re-scan, validation, and human review. They report exact normalized field accuracy, accuracy among emitted values, coverage, pending fields, and **CER/WER over annotated field values**. Withheld/missing values count as deletions; these are not whole-page transcription metrics. Expected alternatives are supported. Failed stages stay in the denominator. Accuracy can decrease when uncertain values are withheld, so coverage and emitted accuracy must be read together. Replay cannot establish live Gemini accuracy or an improvement.
+| Area | Routes |
+| --- | --- |
+| Account | `POST /auth/signup`, `POST /auth/login`, `GET` `PATCH /auth/me`, `POST /auth/password`, `POST /auth/logout-all`, `GET /account/export`, `DELETE /account`, `DELETE /workspace` (guest data) |
+| Upload | `POST /uploads/sign`, `POST /uploads`, `POST /jobs`, `GET /jobs/:id`, or `POST /extract` in one request |
+| Documents | `GET /documents`, `GET` `DELETE /documents/:id`, `POST /documents/:id/reprocess`, `GET /documents/:id/export`, `GET /documents/export?format=csv\|json&type=` |
+| Review | `PATCH /documents/:id/fields/:key`, `POST /documents/:id/review`, `GET /documents/:id/audit`, `GET /documents/:id/twin` |
+| Across documents | `GET /insights`, `GET /deadlines.ics`, `GET /crosscheck`, `GET /entity-graph`, `GET /search`, `POST /ask` |
+| Packets | `POST /policies/:id/build`, `GET` `POST /packets`, `GET` `PUT` `DELETE /packets/:id` |
+| Status | `GET /health` |
 
-Human review is unchanged unless you supply `--reviews corrections.json` with `{ "filename": { "field_key": "reviewed value" } }` (use `null` for absent values). For a demo upper bound, explicitly add `--simulate-review`: only pending annotated fields are corrected from ground truth, and the report labels this an **oracle simulation**, not measured human accuracy. Reports never fabricate an improving stage table.
+New passwords need at least 8 characters; older accounts keep working. Changing a password signs out every other device.
 
-  ## 📄 License
+## Checks
 
-  ISC License © 2026 Mitarth Pathak
+```bash
+npm run lint          # TypeScript, strict
+npm run check:icons   # every icon used is in the icon font
+npm test              # server tests; no key or database needed
+npm run build
+```
+
+Set `TEST_MONGO_URI` to also run the MongoDB suite. It writes test data, so point it at an empty database.
+
+Browser checks need the mock API and the web app running:
+
+```bash
+node scripts/mock-api.mjs
+npm run client
+npm run test:ui
+```
+
+`DOXENTRA_BROWSER_EXECUTABLE` can point at an installed Chrome or Chromium. The same checks run on every push through [GitHub Actions](.github/workflows/ci.yml).
+
+Benchmarks against the ground truth in `samples/`: `npm run benchmark`, `npm run benchmark:gemini -- --replay --only a,f,g` and `npm run benchmark:ocr -- --replay --only e,f`.
+
+## License
+
+ISC License © 2026 Mitarth Pathak

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { TEST_FONT } from '../server/test/helpers/testFont.js';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { launchOptions } from './lib/browser.mjs';
 import { normalizeExtraction } from '../server/lib/extract.js';
 import { crosscheckExtraction } from '../server/lib/ocr/crosscheck.js';
 import { ocrConfig } from '../server/lib/ocr/config.js';
@@ -17,15 +18,15 @@ const extraction = await crosscheckExtraction(raw, input, { config: { ...ocrConf
     words: [], lines: [{ text: `Total: INR ${value}`, confidence: 0.99, box: [100, 100, 200, 600] }] })) } });
 let stored = { _id: 'ocr-ui-document', filename: 'invoice.png', processingMode: 'privacy',
   extraction: { ...finalizeExtraction(extraction, { textByPage: ['Total: INR 500'], ocrUsed: true }), rawTextByPage: ['Total: INR 500'], pageCount: 1, ocrUsed: true }, audit: [] };
-const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const { createCanvas } = createRequire(new URL('../server/package.json', import.meta.url))('@napi-rs/canvas');
 const sourceCanvas = createCanvas(1000, 500);
 const sourceContext = sourceCanvas.getContext('2d');
 sourceContext.fillStyle = '#fff'; sourceContext.fillRect(0, 0, 1000, 500);
-sourceContext.fillStyle = '#000'; sourceContext.font = '36px Arial';
+sourceContext.fillStyle = '#000'; sourceContext.font = `36px ${TEST_FONT}`;
 sourceContext.fillText('TAX INVOICE', 50, 40); sourceContext.fillText('Total: INR 500', 120, 90);
+assert.ok(sourceContext.getImageData(100, 50, 300, 60).data.some((v, i) => i % 4 !== 3 && v < 200), 'the test image has text');
 const sourceImage = sourceCanvas.toBuffer('image/png');
-const browser = await chromium.launch({ headless: true, executablePath: process.env.DOXENTRA_BROWSER_EXECUTABLE || (existsSync(chrome) ? chrome : undefined) });
+const browser = await chromium.launch(launchOptions());
 try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   const errors = [];

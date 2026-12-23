@@ -293,7 +293,7 @@ function QuestionCard({
                 <div className={cn(
                   'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold transition-all duration-300',
                   !isRevealed && !isSelected && 'bg-slate-100 dark:bg-slate-700 text-slate-500 group-hover:bg-primary/10 group-hover:text-primary',
-                  !isRevealed && isSelected && 'bg-primary text-white',
+                  !isRevealed && isSelected && 'bg-primary text-on-primary',
                   showCorrect && 'bg-tertiary text-white',
                   showWrong && 'bg-red-400 text-white',
                 )}>

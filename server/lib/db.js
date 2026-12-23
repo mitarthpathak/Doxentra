@@ -13,7 +13,6 @@ import { translationsOf } from './translit.js';
 mongoose.set('bufferCommands', false);
 
 let connectPromise = null;
-let lastError = null;
 let lastFailAt = 0;
 const RETRY_AFTER_MS = 30_000;
 
@@ -31,12 +30,10 @@ export async function connectDB() {
     connectPromise = mongoose
       .connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000, ...(fallbackLookup ? { lookup: fallbackLookup } : {}) })
       .then(() => {
-        lastError = null;
         console.log('[DB] MongoDB connected');
         return true;
       })
       .catch(err => {
-        lastError = err.message;
         lastFailAt = Date.now();
         console.error('[DB] MongoDB connection failed, using in-memory storage:', err.message);
         connectPromise = null; // allow a retry on a later request
@@ -51,7 +48,9 @@ export function dbStatus() {
   if (!process.env.MONGO_URI) return 'not-configured';
   return mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
 }
-export const dbLastError = () => lastError;
+
+/** A database is configured but unusable, so stored accounts cannot be looked up. */
+export const isDatabaseDown = () => dbStatus() === 'disconnected';
 
 const useMongo = () => !isPrivacyMode() && mongoose.connection.readyState === 1;
 
@@ -87,6 +86,28 @@ export async function createUser(data) {
   const user = { _id: newId(), createdAt: new Date(), ...data };
   memUsersStore().push(user);
   return user;
+}
+
+/** Set fields of a user; with newSessions, sign out every device as well. */
+export async function updateUser(id, patch, { newSessions = false } = {}) {
+  if (useMongo()) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    return UserModel.findByIdAndUpdate(id, { $set: patch, ...(newSessions ? { $inc: { tokenVersion: 1 } } : {}) },
+      { returnDocument: 'after', runValidators: true }).lean();
+  }
+  const user = await findUserById(id);
+  if (!user) return null;
+  Object.assign(user, patch, newSessions ? { tokenVersion: (user.tokenVersion || 0) + 1 } : {});
+  return user;
+}
+
+export async function deleteUser(id) {
+  if (useMongo()) return (await UserModel.deleteOne({ _id: id })).deletedCount > 0;
+  const users = memUsersStore();
+  const index = users.findIndex(u => String(u._id) === String(id));
+  if (index === -1) return false;
+  users.splice(index, 1);
+  return true;
 }
 
 // ─── Graphs ─────────────────────────────────────────────────────────
@@ -176,6 +197,16 @@ export async function getDocument(id, user) {
   return memGraphsStore().find(g => String(g._id) === String(id) && g.extraction && memOwned(g, user)) || null;
 }
 
+/** Several of an owner's documents by id, in no particular order. */
+export async function getDocuments(ids, owner) {
+  if (useMongo()) {
+    return GraphModel.find({ $and: [{ _id: { $in: ids.filter(id => mongoose.isValidObjectId(id)) } }, ownerFilter(owner), hasExtraction] })
+      .select('-extraction.rawTextByPage').lean();
+  }
+  const wanted = new Set(ids.map(String));
+  return memGraphsStore().filter(g => wanted.has(String(g._id)) && g.extraction && memOwned(g, owner));
+}
+
 /** Add geometry only when the field still has the value used by the locator. */
 export async function saveFieldBoxes(id, owner, locations) {
   if (!locations.length) return;
@@ -221,8 +252,8 @@ export async function createPacket(owner, data) {
   return saved;
 }
 
-export async function listPackets(owner) {
-  if (useMongo()) return PacketModel.find(ownerFilter(owner)).sort({ updatedAt: -1 }).limit(100).lean();
+export async function listPackets(owner, limit = 100) {
+  if (useMongo()) return PacketModel.find(ownerFilter(owner)).sort({ updatedAt: -1 }).limit(limit).lean(); // 0: all
   return packetStore().filter(p => memOwned(p, owner)).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
@@ -238,6 +269,29 @@ export async function updatePacket(id, owner, patch) {
   if (!packet) return null;
   Object.assign(packet, clone(fields));
   return packet;
+}
+
+export async function deletePacket(id, owner) {
+  if (useMongo()) return mongoose.isValidObjectId(id) && (await PacketModel.deleteOne({ $and: [{ _id: id }, ownerFilter(owner)] })).deletedCount > 0;
+  const store = packetStore();
+  const index = store.findIndex(p => String(p._id) === String(id) && memOwned(p, owner));
+  if (index === -1) return false;
+  store.splice(index, 1);
+  return true;
+}
+
+/** Take a deleted document out of the owner's cases. */
+export async function removeFromPackets(documentId, owner) {
+  const id = String(documentId);
+  if (useMongo()) {
+    await PacketModel.updateMany({ $and: [ownerFilter(owner), { documentIds: id }] }, { $pull: { documentIds: id } });
+    await PacketModel.updateMany({ $and: [ownerFilter(owner), { policyId: id }] }, { $set: { policyId: null } });
+    return;
+  }
+  for (const packet of packetStore().filter(p => memOwned(p, owner))) {
+    packet.documentIds = packet.documentIds.filter(x => x !== id);
+    if (packet.policyId === id) packet.policyId = null;
+  }
 }
 
 /**
@@ -303,6 +357,50 @@ export async function claimGuestDocuments(guestId, user) {
     if (!packet.userId && packet.guestId === guestId) { packet.userId = user._id; delete packet.guestId; }
   }
   return n;
+}
+
+/** Every record of an owner: documents and concept maps, newest first. */
+export async function listAllRecords(owner) {
+  if (useMongo()) return GraphModel.find(ownerFilter(owner)).sort({ createdAt: -1 }).lean();
+  return memGraphsStore().filter(g => memOwned(g, owner)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+const jobFiles = jobs => jobs.flatMap(j => (j.items || []).map(i => ({ path: i.storagePath, driver: i.storageDriver })));
+
+/**
+ * Delete everything an owner stored: documents, concept maps, cases and jobs.
+ * Returns the counts and the original files the records pointed at, which the
+ * caller removes from storage once nothing else uses them.
+ */
+export async function deleteOwnerData(owner) {
+  // Cases and jobs never had e-mail-only records, so match them by id alone.
+  const byId = owner._id ? { userId: owner._id } : { userId: null, guestId: owner.guestId };
+  if (!owner._id && !owner.guestId) throw new Error('deleteOwnerData needs an owner');
+  const files = new Map();
+  const note = refs => refs.forEach(f => { if (f?.path) files.set(f.path, f); });
+  if (useMongo()) {
+    const [records, jobs] = await Promise.all([
+      GraphModel.find(ownerFilter(owner)).select('file').lean(),
+      JobModel.find(byId).select('items.storagePath items.storageDriver').lean(),
+    ]);
+    note(records.map(r => r.file));
+    note(jobFiles(jobs));
+    // Jobs first: a worker whose job is gone stops instead of saving a document.
+    await JobModel.deleteMany(byId);
+    const [graphs, packets] = await Promise.all([GraphModel.deleteMany(ownerFilter(owner)), PacketModel.deleteMany(byId)]);
+    return { documents: graphs.deletedCount, packets: packets.deletedCount, files: [...files.values()] };
+  }
+  const take = store => {
+    const mine = store.filter(x => memOwned(x, owner));
+    for (const x of mine) store.splice(store.indexOf(x), 1);
+    return mine;
+  };
+  const jobs = [...memJobsStore().values()].filter(j => memOwned(j, owner));
+  note(jobFiles(jobs));
+  for (const j of jobs) memJobsStore().delete(String(j._id));
+  const records = take(memGraphsStore());
+  note(records.map(r => r.file));
+  return { documents: records.length, packets: take(packetStore()).length, files: [...files.values()] };
 }
 
 /** How many records point at a stored file (so it is only deleted when unused). */

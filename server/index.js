@@ -4,8 +4,9 @@ import express from 'express';
 import { processingMode } from './lib/privacy.js';
 import cors from 'cors';
 import multer from 'multer';
-import { connectDB, dbStatus, dbLastError } from './lib/db.js';
+import { connectDB, dbStatus } from './lib/db.js';
 import { optionalAuth } from './lib/auth.js';
+import { securityHeaders } from './lib/securityHeaders.js';
 import { attachOwner } from './lib/owner.js';
 import { maxUploadBytes, storageDriver } from './lib/storage.js';
 import { ocrRuntimeStatus } from './lib/ocr/workerClient.js';
@@ -22,6 +23,7 @@ import translateRouter from './routes/translate.js';
 import jobsRouter from './routes/jobs.js';
 import askRouter from './routes/ask.js';
 import packetsRouter from './routes/packets.js';
+import insightsRouter from './routes/insights.js';
 
 // The generated module declares literal asset references for serverless
 // tracing. Development also works before the optional worker bundle is built.
@@ -32,6 +34,7 @@ if (existsSync(new URL('./.ocr-runtime/trace-assets.cjs', import.meta.url))) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use(securityHeaders);
 app.use(processingMode);
 
 if (process.env.CORS_ORIGIN) {
@@ -50,7 +53,6 @@ app.get(['/health', '/api/health'], async (_req, res) => {
     ...(_req.query.ocr === '1' ? { ocrRuntime: ocrRuntimeStatus() } : {}),
     ai: isAiConfigured() ? 'configured' : 'missing GEMINI_API_KEY',
     mongodb: dbStatus(),
-    ...(dbStatus() === 'disconnected' && dbLastError() ? { mongodbError: dbLastError() } : {}),
     storage: dbStatus() === 'connected' ? 'mongodb' : 'memory (data is lost on restart)',
     fileStorage: storageDriver(),
     uploadLimitMb: Math.round(maxUploadBytes() / 1024 / 1024),
@@ -69,6 +71,7 @@ app.use('/api', authRouter);
 app.use('/api', jobsRouter);
 app.use('/api', uploadRouter);
 app.use('/api', extractRouter);
+app.use('/api', insightsRouter); // before documents: /documents/export is not an id
 app.use('/api', documentsRouter);
 app.use('/api', searchRouter);
 app.use('/api', crossdocRouter);

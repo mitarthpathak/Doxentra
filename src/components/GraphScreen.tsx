@@ -76,7 +76,7 @@ function ModeTabs({ mode, onModeChange }: { mode: GraphMode; onModeChange?: (mod
           onClick={() => onModeChange(key)}
           className={cn(
             'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full text-[10px] font-bold uppercase whitespace-nowrap transition-colors',
-            mode === key ? 'bg-primary text-white' : 'bg-primary/10 text-primary hover:bg-primary/20'
+            mode === key ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary hover:bg-primary/20'
           )}
           data-testid={`graph-mode-${key}`}
         >
@@ -193,7 +193,7 @@ export function GraphScreen({ data, onNodeExplored, viewedNodeIds, onUploadClick
             {error || (loading ? 'Linking your documents…' : entities ? 'No documents yet. Upload documents to see the people and organisations in them.' : 'No knowledge graph yet. Upload a PDF to generate one.')}
           </p>
           {!loading && (
-            <button onClick={onUploadClick} className="px-5 py-2.5 bg-primary text-white text-sm font-bold rounded-xl hover:opacity-90">
+            <button onClick={onUploadClick} className="px-5 py-2.5 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90">
               {entities ? 'Upload documents' : 'Upload a PDF'}
             </button>
           )}

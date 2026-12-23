@@ -3,18 +3,23 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { User } from '../types';
 import { ProcessingModeToggle } from './ProcessingModeToggle';
-import type { Screen } from '../App';
+import type { Screen } from '../lib/router';
 import { useTheme } from '../lib/theme';
 
 interface TopAppBarProps {
   user: User | null;
   onSignInClick: () => void;
   onSignOut: () => void;
+  onAccountClick: () => void;
+  onSearchClick: () => void;
   currentScreen: Screen;
   onScreenChange: (screen: Screen) => void;
 }
 
-export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScreenChange }: TopAppBarProps) {
+/** Insights is a view of the library, which the menu calls History. */
+const isActive = (current: Screen, key: Screen) => current === key || (key === 'history' && current === 'insights');
+
+export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSearchClick, currentScreen, onScreenChange }: TopAppBarProps) {
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { theme, toggleTheme } = useTheme();
@@ -26,8 +31,13 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
         setShowDropdown(false);
       }
     }
+    const handleEscape = (e: KeyboardEvent) => e.key === 'Escape' && setShowDropdown(false);
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   const getInitials = (user: User) => {
@@ -41,7 +51,7 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
     { key: 'document', label: 'Extract' },
     { key: 'graph', label: 'Graph' },
     { key: 'details', label: 'Details' },
-    ...(user ? [{ key: 'history' as const, label: 'History' }] : []),
+    { key: 'history', label: 'History' },
     { key: 'search', label: 'Search' },
     { key: 'packets', label: 'Packets' },
   ];
@@ -54,15 +64,16 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
           Doxentra
         </h1>
       </div>
-      <div className="flex items-center gap-2 sm:gap-4 xl:gap-6">
-        <nav className="hidden lg:flex items-center space-x-5 xl:space-x-8 text-sm font-medium">
+      <div className="flex items-center gap-2 sm:gap-4 lg:gap-2 xl:gap-4">
+        <nav aria-label="Main" className="hidden lg:flex items-center space-x-3.5 xl:space-x-7 text-sm font-medium">
           {navLinks.map(link => (
             <button
               key={link.key}
               onClick={() => onScreenChange(link.key)}
+              aria-current={isActive(currentScreen, link.key) ? 'page' : undefined}
               className={cn(
                 "py-2 lg:py-0 transition-colors",
-                currentScreen === link.key 
+                isActive(currentScreen, link.key) 
                   ? "text-primary font-bold hover:text-cyan-700" 
                   : "text-slate-500 dark:text-slate-400 hover:text-primary"
               )}
@@ -71,6 +82,16 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
             </button>
           ))}
         </nav>
+
+        <button
+          onClick={onSearchClick}
+          aria-label="Find documents and commands"
+          aria-keyshortcuts="Control+K Meta+K"
+          title="Find anything (Ctrl K)"
+          className="hidden sm:flex lg:hidden xl:flex items-center justify-center w-9 h-9 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        >
+          <span aria-hidden="true" className="material-symbols-outlined text-xl">manage_search</span>
+        </button>
 
         <ProcessingModeToggle compact />
 
@@ -148,6 +169,13 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
                   {/* Actions */}
                   <div className="p-2">
                     <button
+                      onClick={() => { setShowDropdown(false); onAccountClick(); }}
+                      className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-on-surface hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors font-medium"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-lg">settings</span>
+                      Account and data
+                    </button>
+                    <button
                       onClick={() => { setShowDropdown(false); onSignOut(); }}
                       className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-red-500 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors font-medium"
                     >
@@ -163,10 +191,10 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
           <button
             onClick={onSignInClick}
             aria-label="Sign In"
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity shadow-[0_2px_8px_rgba(8,145,178,0.2)]"
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90 transition-opacity shadow-[0_2px_8px_rgba(8,145,178,0.2)]"
           >
             <span className="material-symbols-outlined text-lg">person</span>
-            <span className="hidden sm:inline">Sign In</span>
+            <span className="hidden sm:inline whitespace-nowrap">Sign In</span>
           </button>
         )}
       </div>
@@ -174,16 +202,16 @@ export function TopAppBar({ user, onSignInClick, onSignOut, currentScreen, onScr
   );
 }
 
-export function BottomNavBar({ currentScreen, onScreenChange, user }: { currentScreen: Screen; onScreenChange: (screen: Screen) => void, user: User | null }) {
+export function BottomNavBar({ currentScreen, onScreenChange }: { currentScreen: Screen; onScreenChange: (screen: Screen) => void }) {
   return (
-    <nav className="fixed bottom-4 md:bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center sm:gap-1 md:gap-2 max-w-[calc(100vw-16px)] bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-[0_4px_24px_rgba(0,0,0,0.1)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.4)] rounded-full px-1.5 min-[360px]:px-2 sm:px-4 py-2 border border-slate-200/60 dark:border-slate-700/60 transition-colors duration-300">
+    <nav aria-label="Screens" className="fixed bottom-4 md:bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center sm:gap-1 md:gap-2 max-w-[calc(100vw-16px)] bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-[0_4px_24px_rgba(0,0,0,0.1)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.4)] rounded-full px-1.5 min-[360px]:px-2 sm:px-4 py-2 border border-slate-200/60 dark:border-slate-700/60 transition-colors duration-300">
       <NavItem icon="auto_awesome" label="Home" active={currentScreen === 'hero'} onClick={() => onScreenChange('hero')} />
       <NavItem icon="upload_file" label="Upload" active={currentScreen === 'upload'} onClick={() => onScreenChange('upload')} />
       <NavItem icon="plagiarism" label="Extract" active={currentScreen === 'document'} onClick={() => onScreenChange('document')} />
       <NavItem icon="account_tree" label="Graph" active={currentScreen === 'graph'} onClick={() => onScreenChange('graph')} />
       <NavItem icon="description" label="Details" active={currentScreen === 'details'} onClick={() => onScreenChange('details')} />
       <NavItem icon="fact_check" label="Packets" active={currentScreen === 'packets'} onClick={() => onScreenChange('packets')} />
-      {user && <NavItem icon="history" label="History" active={currentScreen === 'history'} onClick={() => onScreenChange('history')} />}
+      <NavItem icon="history" label="History" active={isActive(currentScreen, 'history')} onClick={() => onScreenChange('history')} />
       {/* From lg up, Search is in the header */}
       <NavItem icon="search" label="Search" active={currentScreen === 'search'} onClick={() => onScreenChange('search')} className="lg:hidden" />
     </nav>

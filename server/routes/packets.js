@@ -1,5 +1,5 @@
 import express from 'express';
-import { createPacket, getDocument, getPacket, listDocuments, listPackets, updateDocument, updatePacket } from '../lib/db.js';
+import { createPacket, deletePacket, getDocument, getDocuments, getPacket, listDocuments, listPackets, updateDocument, updatePacket } from '../lib/db.js';
 import { requireOwner } from '../lib/owner.js';
 import { buildPolicy } from '../lib/policy.js';
 import { packetReview } from '../lib/packet.js';
@@ -27,16 +27,20 @@ router.get('/packets', requireOwner, async (req, res) => {
   res.json({ success: true, packets: packets.map(p => ({ id: String(p._id), title: p.title, documentIds: p.documentIds, policyId: p.policyId, updatedAt: p.updatedAt })) });
 });
 
-async function checked(req, res) {
-  const documentIds = idList(req.body?.documentIds);
-  const policyId = typeof req.body?.policyId === 'string' && req.body.policyId ? req.body.policyId : null;
+/** The validated body, or null after answering. Ids the saved case already lost are dropped. */
+async function checked(req, res, saved = null) {
+  let documentIds = idList(req.body?.documentIds);
+  let policyId = typeof req.body?.policyId === 'string' && req.body.policyId ? req.body.policyId : null;
   if (!documentIds.length) { res.status(400).json({ success: false, error: 'Choose at least one document.' }); return null; }
   if (policyId && documentIds.includes(policyId)) { res.status(400).json({ success: false, error: 'Keep the circular separate from the student packet.' }); return null; }
-  const docs = await Promise.all(documentIds.map(id => getDocument(id, req.owner)));
-  if (docs.some(d => !d)) { notFound(res); return null; }
+  const found = new Set((await getDocuments(documentIds, req.owner)).map(d => String(d._id)));
+  documentIds = documentIds.filter(id => found.has(id) || !saved?.documentIds.includes(id));
+  if (!documentIds.length) { res.status(400).json({ success: false, error: 'Choose at least one document.' }); return null; }
+  if (documentIds.some(id => !found.has(id))) { notFound(res); return null; }
   if (policyId) {
     const policy = await getDocument(policyId, req.owner);
-    if (!policy?.policy?.requirements) { res.status(400).json({ success: false, error: 'Build the selected circular checklist first.' }); return null; }
+    if (!policy && policyId === saved?.policyId) policyId = null;
+    else if (!policy?.policy?.requirements) { res.status(400).json({ success: false, error: 'Build the selected circular checklist first.' }); return null; }
   }
   return { documentIds, policyId };
 }
@@ -51,8 +55,9 @@ router.post('/packets', requireOwner, async (req, res) => {
 });
 
 router.put('/packets/:id', requireOwner, async (req, res) => {
-  if (!await getPacket(req.params.id, req.owner)) return notFound(res);
-  const data = await checked(req, res);
+  const saved = await getPacket(req.params.id, req.owner);
+  if (!saved) return notFound(res);
+  const data = await checked(req, res, saved);
   if (!data) return;
   const title = String(req.body?.title || '').trim().slice(0, 120);
   if (!title) return res.status(400).json({ success: false, error: 'Packet title is required.' });
@@ -63,9 +68,17 @@ router.put('/packets/:id', requireOwner, async (req, res) => {
 router.get('/packets/:id', requireOwner, async (req, res) => {
   const packet = await getPacket(req.params.id, req.owner);
   if (!packet) return notFound(res);
-  const docs = await listDocuments(req.owner, 300);
+  // Recent documents give the twin comparison its earlier versions; members
+  // are loaded by id so an old one is never missing from its own case.
+  const [recent, members] = await Promise.all([listDocuments(req.owner, 300), getDocuments(packet.documentIds, req.owner)]);
+  const docs = [...new Map([...recent, ...members].map(d => [String(d._id), d])).values()];
   const policyDoc = packet.policyId ? await getDocument(packet.policyId, req.owner) : null;
   res.json({ success: true, packet: packetReview(packet, docs, policyDoc) });
+});
+
+router.delete('/packets/:id', requireOwner, async (req, res) => {
+  if (!await deletePacket(req.params.id, req.owner)) return notFound(res);
+  res.json({ success: true });
 });
 
 export default router;

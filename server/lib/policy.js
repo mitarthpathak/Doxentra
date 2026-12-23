@@ -102,12 +102,17 @@ export function evaluatePolicy(requirements, packetDocs) {
     }
     const candidates = matching.map(doc => ({ doc, field: docField(doc, rule.fieldKey) })).filter(x => x.field);
     if (!candidates.length) return { ...base, status: 'uncertain', priority: 2, message: `${rule.fieldKey} was not found in the submitted ${rule.docType.replace(/_/g, ' ')}.` };
-    const { doc, field } = candidates[0];
-    const actual = field.normalizedValue ?? field.value;
     const expected = rule.kind.startsWith('date_') ? parseDate(rule.expected) : rule.expected;
-    const valid = rule.kind === 'date_on_or_before' ? Boolean(parseDate(actual) && parseDate(actual) <= expected)
-      : rule.kind === 'date_on_or_after' ? Boolean(parseDate(actual) && parseDate(actual) >= expected) : words(actual) === words(expected);
-    const status = !valid ? 'mismatch' : (field.confidence ?? 0) < 0.6 ? 'uncertain' : 'met';
+    const statusOf = field => {
+      const actual = field.normalizedValue ?? field.value;
+      const valid = rule.kind === 'date_on_or_before' ? Boolean(parseDate(actual) && parseDate(actual) <= expected)
+        : rule.kind === 'date_on_or_after' ? Boolean(parseDate(actual) && parseDate(actual) >= expected) : words(actual) === words(expected);
+      return !valid ? 'mismatch' : (field.confidence ?? 0) < 0.6 ? 'uncertain' : 'met';
+    };
+    // One proof that satisfies the rule is enough, whichever order they were added in.
+    const order = ['met', 'uncertain', 'mismatch'];
+    const { doc, field, status } = candidates.map(c => ({ ...c, status: statusOf(c.field) }))
+      .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))[0];
     return { ...base, status, priority: { mismatch: 0, uncertain: 2, met: 4 }[status],
       message: `${field.label}: ${field.value}; required ${rule.kind === 'date_on_or_before' ? 'on or before' : rule.kind === 'date_on_or_after' ? 'on or after' : 'to equal'} ${rule.expected}.`,
       evidence: { documentId: String(doc._id), filename: doc.filename, page: field.page, quote: field.sourceQuote, fieldKey: field.key } };

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { TEST_FONT } from './helpers/testFont.js';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import https from 'node:https';
@@ -13,7 +14,7 @@ function sampleImage(mimeType = 'image/png') {
   context.fillStyle = '#fff';
   context.fillRect(0, 0, 900, 180);
   context.fillStyle = '#000';
-  context.font = 'bold 52px Arial';
+  context.font = `bold 52px ${TEST_FONT}`;
   context.fillText('INVOICE 12345', 25, 110);
   return canvas.toBuffer(mimeType);
 }

@@ -3,7 +3,7 @@
 //   Sections run in order; default: all. Expects the web app on :5173 and
 //   scripts/mock-api.mjs on :3001 (canned Gemini answers for samples/).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { loadChromium, watchPage } from './lib/browser.mjs';
+import { launchOptions, loadChromium, watchPage } from './lib/browser.mjs';
 
 const out = process.argv[2] || 'docs/screenshots/features';
 const ALL = ['cross', 'classify', 'entities', 'review', 'mask', 'hindi', 'quality', 'details'];
@@ -19,7 +19,7 @@ const asUpload = file => ({
 });
 
 const chromium = await loadChromium();
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
 let step = 'start';

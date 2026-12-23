@@ -5,7 +5,7 @@
 // Usage: node scripts/make-samples.mjs [letters...]   (e.g. `i j` regenerates only those samples)
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { loadChromium } from './lib/browser.mjs';
+import { launchOptions, loadChromium } from './lib/browser.mjs';
 
 const OUT = 'samples';
 mkdirSync(OUT, { recursive: true });
@@ -274,7 +274,7 @@ const SCAN_JS = `async ({ src, angle, seed, quality, filter }) => {
 }`;
 
 const chromium = await loadChromium();
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const ctx = await browser.newContext({ deviceScaleFactor: 1 });
 const p = await ctx.newPage();
 

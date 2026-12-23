@@ -4,7 +4,7 @@
 //   With MOCK_AI=off on the API, only the AI-unavailable checks run
 //   (VERIFY_PART=ai-off).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { loadChromium, watchPage } from './lib/browser.mjs';
+import { launchOptions, loadChromium, watchPage } from './lib/browser.mjs';
 
 const out = process.argv[2] || 'docs/screenshots';
 const WEB = process.env.WEB_URL || 'http://localhost:5173';
@@ -19,7 +19,7 @@ const asUpload = file => ({
 });
 
 const chromium = await loadChromium();
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
 let step = 'start';
