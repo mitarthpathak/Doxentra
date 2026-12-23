@@ -4,8 +4,8 @@ import { cn } from '../lib/utils';
 import { apiFetch } from '../lib/api';
 import type { AskCitation, AskTurn, DocumentSummary } from '../types';
 
-const inputClass = 'w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-on-surface placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
-const selectClass = 'w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
+const inputClass = 'w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl max-md:rounded-2xl text-base md:text-sm text-on-surface placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
+const selectClass = 'w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl max-md:rounded-2xl text-base md:text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all';
 
 const SUGGESTIONS = [
   'What is the total amount on the invoice?',
@@ -170,13 +170,13 @@ export function AskPanel({ turns, setTurns, scopeId, setScopeId, onOpenCitation 
   };
 
   return (
-    <div className="space-y-8" data-testid="ask-panel">
+    <div className="space-y-8 max-md:space-y-0 max-md:flex max-md:flex-col max-md:gap-4 max-md:min-h-[calc(100dvh-24rem)]" data-testid="ask-panel">
       <form
         onSubmit={e => { e.preventDefault(); send(question); }}
-        className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
+        className="composer bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
       >
         <div className="md:col-span-7">
-          <label htmlFor="ask-q" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Question</label>
+          <label htmlFor="ask-q" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block max-md:sr-only">Question</label>
           <div className="relative">
             <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">forum</span>
             <input
@@ -191,8 +191,8 @@ export function AskPanel({ turns, setTurns, scopeId, setScopeId, onOpenCitation 
             />
           </div>
         </div>
-        <div className="md:col-span-3">
-          <label htmlFor="ask-scope" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Ask about</label>
+        <div className="md:col-span-3 max-md:col-span-2 max-md:order-first">
+          <label htmlFor="ask-scope" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block max-md:sr-only">Ask about</label>
           <select id="ask-scope" value={scopeId} onChange={e => setScopeId(e.target.value)} className={selectClass} data-testid="ask-scope">
             <option value="">All documents</option>
             {docs.map(d => <option key={d.id} value={d.id}>{d.title || d.filename}</option>)}
@@ -206,7 +206,7 @@ export function AskPanel({ turns, setTurns, scopeId, setScopeId, onOpenCitation 
             data-testid="ask-send"
           >
             <span className="material-symbols-outlined text-lg">{busy ? 'hourglass_top' : 'send'}</span>
-            Ask
+            <span className="max-md:sr-only">Ask</span>
           </button>
         </div>
       </form>
@@ -214,12 +214,13 @@ export function AskPanel({ turns, setTurns, scopeId, setScopeId, onOpenCitation 
       {openError && <p role="alert" className="text-red-500 dark:text-red-300 text-sm font-medium px-4 py-2 bg-red-50 dark:bg-red-950/40 rounded-lg border border-red-100 dark:border-red-900/60">{openError}</p>}
 
       {turns.length === 0 ? (
-        <div className="text-center py-16 px-6 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
-          <span className="material-symbols-outlined text-6xl text-slate-300 mb-4 block">forum</span>
-          <p className="text-slate-500 font-medium mb-6">Ask anything about your documents. Every answer cites the document and page it came from.</p>
-          <div className="flex flex-wrap justify-center gap-2">
+        <div className="text-center max-md:flex-1 max-md:flex max-md:flex-col max-md:justify-center md:py-16 md:px-6 md:bg-surface-container-low md:rounded-[40px] md:border border-slate-200 dark:border-slate-700">
+          <span aria-hidden="true" className="ask-orb md:hidden" />
+          <span className="max-md:hidden! material-symbols-outlined text-6xl text-slate-300 mb-4 block">forum</span>
+          <p className="text-slate-500 dark:text-slate-400 font-medium mb-6 max-md:mb-4">Ask anything about your documents. Every answer cites the document and page it came from.</p>
+          <div className="flex flex-wrap justify-center gap-2 max-md:grid max-md:grid-cols-2">
             {SUGGESTIONS.map(s => (
-              <button key={s} onClick={() => send(s)} className="px-3 py-2.5 lg:py-1.5 bg-primary/10 rounded-full text-xs text-primary font-medium hover:bg-primary/20 transition-colors">
+              <button key={s} onClick={() => send(s)} className="px-3 py-2.5 lg:py-1.5 bg-primary/10 rounded-full text-xs text-primary font-medium hover:bg-primary/20 transition-colors phone-suggestion">
                 {s}
               </button>
             ))}
@@ -235,7 +236,7 @@ export function AskPanel({ turns, setTurns, scopeId, setScopeId, onOpenCitation 
               <motion.div key={turn.id} ref={turn.id === lastQuestionId ? lastQuestionRef : undefined} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn('flex scroll-mt-20', turn.role === 'user' ? 'justify-end' : 'justify-start')}>
                 {turn.role === 'user' ? (
                   <div className="max-w-[85%] md:max-w-[70%]">
-                    <div className="bg-primary text-on-primary rounded-3xl rounded-br-lg px-5 py-3 text-sm font-medium break-words">{turn.content}</div>
+                    <div className="bg-primary max-md:bg-gradient-to-br max-md:from-[#0891b2] max-md:to-[#6d28d9] max-md:text-white text-on-primary rounded-3xl rounded-br-lg px-5 py-3 text-sm font-medium break-words">{turn.content}</div>
                     {turn.scopeLabel && <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1 text-right truncate">{turn.scopeLabel}</p>}
                   </div>
                 ) : turn.pending ? (

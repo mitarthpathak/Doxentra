@@ -7,7 +7,7 @@ import { BarList, ColumnChart, DataTable, StateBar } from './Charts';
 import { LibraryHeader } from './LibraryHeader';
 
 const LIST_LENGTH = 5;
-const card = 'bg-surface-container-low rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm p-6 md:p-8 min-w-0';
+const card = 'phone-panel bg-surface-container-low rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm p-6 md:p-8 min-w-0';
 const row = 'w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-primary/40 disabled:opacity-60 transition-colors';
 const money = (currency: string, compact = false) => {
   const known = /^[A-Z]{3}$/.test(currency);
@@ -41,7 +41,7 @@ function Card({ title, note, action, children, className, testId }: { title: str
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="bg-surface-container-low rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm p-5">
+    <div className="phone-stat bg-surface-container-low rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm p-5">
       <p className="text-xs text-on-surface-variant">{label}</p>
       <p className="text-3xl font-semibold mt-1">{value}</p>
       {note && <p className="text-xs text-on-surface-variant mt-1">{note}</p>}
@@ -101,7 +101,7 @@ export function InsightsScreen({ onOpenDocument, onShowDocuments, onUploadClick,
   const alert = error && <p role="alert" className="bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-300 p-4 rounded-2xl border border-red-100 dark:border-red-900/60 text-sm">{error}</p>;
   if (!data) {
     return (
-      <div className="space-y-8 py-8" data-testid="insights-screen">
+      <div className="space-y-8 py-8 max-md:space-y-5 max-md:py-4" data-testid="insights-screen">
         {header}
         {alert || <div role="status" aria-label="Loading insights" className="flex justify-center py-20"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>}
       </div>
@@ -109,10 +109,10 @@ export function InsightsScreen({ onOpenDocument, onShowDocuments, onUploadClick,
   }
   if (!data.documentCount) {
     return (
-      <div className="space-y-8 py-8" data-testid="insights-screen">
+      <div className="space-y-8 py-8 max-md:space-y-5 max-md:py-4" data-testid="insights-screen">
         {header}
         {alert}
-        <div className="text-center py-20 px-6 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
+        <div className="phone-empty text-center py-20 px-6 bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700">
           <span aria-hidden="true" className="material-symbols-outlined text-6xl text-slate-300 dark:text-slate-600 mb-4">bar_chart</span>
           <p className="text-slate-500 dark:text-slate-400 font-medium mb-5">Insights appear here once you upload documents.</p>
           <button onClick={onUploadClick} className="px-5 py-2.5 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90">Upload documents</button>
@@ -135,7 +135,7 @@ export function InsightsScreen({ onOpenDocument, onShowDocuments, onUploadClick,
   ].filter(Boolean).join(' · ');
 
   return (
-    <div className="space-y-6 py-8" data-testid="insights-screen">
+    <div className="space-y-6 py-8 max-md:space-y-4 max-md:py-4" data-testid="insights-screen">
       {header}
       {alert}
       {data.limited && <p className="text-xs text-on-surface-variant">Showing your 1,000 most recent documents.</p>}
@@ -146,7 +146,7 @@ export function InsightsScreen({ onOpenDocument, onShowDocuments, onUploadClick,
         <Stat label="Next 30 days" value={String(coming.filter(d => d.status === 'soon').length)} note="due or expiring" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-md:gap-4">
         <Card title="Needs attention" note="Not yet approved; most serious first" testId="review-queue">
           {data.reviewQueue.length ? (
             <Expandable items={data.reviewQueue} noun="documents" render={d => (

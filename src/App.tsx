@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { TopAppBar, BottomNavBar } from './components/Navigation';
+import { MoreSheet, PhoneHeader, PhoneTabBar } from './components/PhoneShell';
 import { AuthModal } from './components/AuthModal';
 import { UploadZone, type ExtractedUpload } from './components/UploadZone';
 import { StatusPanel } from './components/StatusPanel';
@@ -15,6 +16,7 @@ import { ApiError, apiFetch, exportDocument, fetchCurrentUser, setToken, toGraph
 import { cn } from './lib/utils';
 import { navigate, SCREEN_TITLES, useRoute, type Screen } from './lib/router';
 import { useTheme } from './lib/theme';
+import { usePhone } from './lib/phone';
 import { switchProcessingMode, useProcessingBusy } from './lib/processingMode';
 import { ProcessingModeToggle } from './components/ProcessingModeToggle';
 import { applyDocumentFieldPolicy } from './lib/fieldPolicy';
@@ -89,6 +91,8 @@ export default function App() {
   const [selectedFieldKey, setSelectedFieldKey] = useState<string | null>(null);
   // A cited passage (not a field) to show on its page.
   const [sourceFocus, setSourceFocus] = useState<SourceFocus | null>(null);
+  const phone = usePhone();
+  const [showMore, setShowMore] = useState(false);
   // Search screen: plain search or questions to the documents (kept while navigating).
   const [searchMode, setSearchMode] = useState<SearchMode>('search');
   const [askTurns, setAskTurns] = useState<AskTurn[]>([]);
@@ -471,10 +475,10 @@ export default function App() {
       case 'upload':
       default:
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-md:gap-5 max-md:py-4">
             {/* Left Column: Discovered Concepts */}
-            <div className="lg:col-span-7 order-2 lg:order-1">
-              <div className="bg-surface-container-low rounded-xl p-5 sm:p-6 md:p-8 lg:min-h-[600px] flex flex-col border border-slate-200 dark:border-slate-700">
+            <div className={cn('lg:col-span-7 order-2 lg:order-1', !graphData && 'max-md:hidden')}>
+              <div className="phone-panel bg-surface-container-low rounded-xl p-5 sm:p-6 md:p-8 lg:min-h-[600px] flex flex-col border border-slate-200 dark:border-slate-700">
                 <div className="flex flex-wrap lg:flex-nowrap justify-start md:justify-between items-center mb-6 md:mb-10 gap-4 gap-y-3">
                   <div className="basis-full md:basis-auto">
                     <h3 className="text-xl sm:text-2xl font-headline font-bold">Discovered Concepts</h3>
@@ -529,22 +533,24 @@ export default function App() {
             </div>
 
             {/* Right Column: Upload Zone */}
-            <div className="lg:col-span-5 space-y-8 order-1 lg:order-2">
+            <div className="lg:col-span-5 space-y-8 max-md:space-y-4 order-1 lg:order-2">
               <section>
                 <motion.h2
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="text-4xl font-headline font-bold mb-2"
+                  className="phone-title text-4xl font-headline font-bold mb-2"
                 >
-                  Knowledge Extraction
+                  {phone ? 'Scan a document' : 'Knowledge Extraction'}
                 </motion.h2>
                 <motion.p
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1 }}
-                  className="text-on-surface-variant leading-relaxed"
+                  className="text-on-surface-variant leading-relaxed max-md:text-[15px] max-md:leading-snug"
                 >
-                  Upload forms, certificates, invoices or reports — PDFs, scans or photos — and the AI will classify them, extract key fields and flag missing or inconsistent details.
+                  {phone
+                    ? 'Invoices, certificates, marksheets, forms and IDs. Lay it flat, in good light.'
+                    : 'Upload forms, certificates, invoices or reports — PDFs, scans or photos — and the AI will classify them, extract key fields and flag missing or inconsistent details.'}
                 </motion.p>
                 {!user && (
                   <p className="text-xs text-slate-500 mt-3">
@@ -553,7 +559,7 @@ export default function App() {
                 )}
               </section>
 
-              <ProcessingModeToggle />
+              {!phone && <ProcessingModeToggle />}
               <UploadZone onDocumentsReady={onDocumentsReady} setUploads={setUploads} />
 
               <AnimatePresence>
@@ -561,6 +567,7 @@ export default function App() {
                   <StatusPanel uploads={uploads} />
                 )}
               </AnimatePresence>
+              {phone && <ProcessingModeToggle />}
             </div>
           </div>
         );
@@ -570,17 +577,28 @@ export default function App() {
   return (
     <div className="min-h-screen pb-32 overflow-x-clip">
       <a href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-full focus:bg-primary focus:text-on-primary focus:text-sm focus:font-bold">Skip to content</a>
-      <TopAppBar
-        user={user}
-        onSignInClick={() => setShowAuthModal(true)}
-        onSignOut={handleSignOut}
-        onAccountClick={() => setShowAccount(true)}
-        onSearchClick={() => setShowPalette(true)}
-        currentScreen={currentScreen}
-        onScreenChange={setCurrentScreen}
-      />
+      {phone ? (
+        <PhoneHeader
+          screen={currentScreen}
+          title={currentScreen === 'document' && currentDoc && !maskPii ? currentDoc.title || currentDoc.filename : currentScreen === 'search' && searchMode === 'ask' ? 'Ask' : undefined}
+          user={user}
+          onSignInClick={() => setShowAuthModal(true)}
+          onMenuClick={() => setShowMore(true)}
+          onSearchClick={() => setShowPalette(true)}
+        />
+      ) : (
+        <TopAppBar
+          user={user}
+          onSignInClick={() => setShowAuthModal(true)}
+          onSignOut={handleSignOut}
+          onAccountClick={() => setShowAccount(true)}
+          onSearchClick={() => setShowPalette(true)}
+          currentScreen={currentScreen}
+          onScreenChange={setCurrentScreen}
+        />
+      )}
 
-      <main id="main" tabIndex={-1} className="outline-none pt-24 px-4 md:px-6 max-w-7xl mx-auto">
+      <main id="main" tabIndex={-1} className="outline-none max-md:pt-phone-header md:pt-24 px-4 md:px-6 max-w-7xl mx-auto">
         <motion.div
           key={currentScreen}
           initial={{ opacity: 0, y: 12 }}
@@ -595,7 +613,28 @@ export default function App() {
         </motion.div>
       </main>
 
-      <BottomNavBar currentScreen={currentScreen} onScreenChange={setCurrentScreen} />
+      {phone ? (
+        <PhoneTabBar
+          screen={currentScreen}
+          asking={searchMode === 'ask'}
+          menuOpen={showMore}
+          onScreenChange={setCurrentScreen}
+          onAskClick={() => { if (currentScreen !== 'search') setSearchMode('ask'); setCurrentScreen('search'); }}
+          onMenuClick={() => setShowMore(true)}
+        />
+      ) : <BottomNavBar currentScreen={currentScreen} onScreenChange={setCurrentScreen} />}
+      <MoreSheet
+        isOpen={phone && showMore}
+        onClose={() => setShowMore(false)}
+        screen={currentScreen}
+        user={user}
+        masked={maskPii}
+        onToggleMask={() => setMaskPii(m => !m)}
+        onScreenChange={screen => { if (screen === 'search') setSearchMode('search'); setCurrentScreen(screen); }}
+        onSignInClick={() => setShowAuthModal(true)}
+        onSignOut={handleSignOut}
+        onAccountClick={() => setShowAccount(true)}
+      />
 
       <AuthModal
         isOpen={showAuthModal}
@@ -613,6 +652,7 @@ export default function App() {
       <CommandPalette isOpen={showPalette} onClose={() => setShowPalette(false)} commands={commands} onOpenHit={openSearchHit} masked={maskPii} />
 
       {/* Decorative Glows */}
+      <div className="md:hidden absolute inset-x-0 top-0 h-80 -z-10 pointer-events-none bg-[radial-gradient(70%_100%_at_15%_0%,rgba(8,145,178,0.14),transparent),radial-gradient(60%_90%_at_95%_0%,rgba(124,58,237,0.12),transparent)]"></div>
       <div className="fixed top-[-10%] right-[-10%] w-[50%] h-[50%] bg-primary/3 blur-[120px] rounded-full -z-10 pointer-events-none"></div>
       <div className="fixed bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-secondary/3 blur-[120px] rounded-full -z-10 pointer-events-none"></div>
     </div>

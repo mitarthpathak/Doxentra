@@ -5,6 +5,7 @@ animation
 apartment
 api
 approval
+apps
 arrow_back
 arrow_forward
 article
@@ -22,6 +23,9 @@ build
 cached
 cake
 call
+camera
+cancel
+capture
 cards
 cases
 category
@@ -29,6 +33,7 @@ center_focus_strong
 check
 check_circle
 checklist
+chips
 circle
 class
 clear
@@ -52,7 +57,9 @@ details
 devices
 difference
 distance
+dock
 docs
+document_scanner
 done
 download
 downloading
@@ -66,6 +73,7 @@ error
 event
 expand_less
 expand_more
+explore
 extension
 fact_check
 files
@@ -86,6 +94,7 @@ height
 hide
 highlight
 history
+home
 host
 hourglass_top
 html
@@ -125,6 +134,7 @@ mode
 money
 more
 move
+moving
 navigation
 note
 numbers
@@ -142,8 +152,10 @@ person
 person_add
 phone
 photo
+photo_camera
 picture_as_pdf
 pill
+pinch
 place
 plagiarism
 policy
@@ -161,6 +173,8 @@ remove
 repeat
 replay
 report
+resize
+room
 route
 router
 rule

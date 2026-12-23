@@ -35,7 +35,7 @@ export function TranslationPanel({ translation, onClose }: { translation: Docume
     }
   }, []);
   return (
-    <div ref={ref} className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5 scroll-mt-24" data-testid="translation-panel" lang={translation.language}>
+    <div ref={ref} className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5 scroll-mt-24" data-testid="translation-panel" lang={translation.language}>
       <div className="flex justify-between items-start gap-4">
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">{language} translation</p>

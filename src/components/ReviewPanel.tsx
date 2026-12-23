@@ -151,7 +151,7 @@ export function ReviewHistory({ doc }: { doc: DocumentResult }) {
   const entries = [...(doc.audit || [])].reverse();
   if (!entries.length) return null;
   return (
-    <div className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5" data-testid="review-history">
+    <div className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5" data-testid="review-history">
       <div>
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">Audit trail</p>
         <p className="text-xl font-headline font-bold mt-1">Review history · {doc.auditCount ?? entries.length}</p>

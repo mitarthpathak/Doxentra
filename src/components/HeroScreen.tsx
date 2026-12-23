@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { motion } from 'motion/react';
+import { usePhone } from '../lib/phone';
+import { PhoneHero } from './PhoneHero';
 
 /**
  * A word in the brand gradient whose letters flip in one by one.
@@ -51,13 +53,17 @@ const HIGHLIGHT = 'Hidden Links';
 const HIGHLIGHT_START = 0.4;
 const HIGHLIGHT_END = HIGHLIGHT_START + (HIGHLIGHT.length - 1) * 0.04 + 0.6;
 
-interface HeroScreenProps {
+export interface HeroScreenProps {
   onStartJourney: () => void;
   onOpenSaved: () => void;
   isSignedIn: boolean;
 }
 
-export function HeroScreen({ onStartJourney, onOpenSaved, isSignedIn }: HeroScreenProps) {
+export function HeroScreen(props: HeroScreenProps) {
+  return usePhone() ? <PhoneHero {...props} /> : <WideHero {...props} />;
+}
+
+function WideHero({ onStartJourney, onOpenSaved, isSignedIn }: HeroScreenProps) {
   return (
     <div className="flex flex-col items-center text-center space-y-10 sm:space-y-12 py-8 sm:py-12">
       <motion.div 

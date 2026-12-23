@@ -1,9 +1,40 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useDragControls, type PanInfo } from 'motion/react';
 import { cn } from '../lib/utils';
+import { usePhone } from '../lib/phone';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * On phones a dialog is a sheet that rises from the bottom edge and closes when its
+ * handle is pulled down. Spread `motionProps` on the panel and put `handle` first in it.
+ */
+export function useSheet(onClose: () => void) {
+  const phone = usePhone();
+  const controls = useDragControls();
+  if (!phone) return { phone, handle: null, motionProps: {} };
+  return {
+    phone,
+    handle: (
+      <div aria-hidden="true" onPointerDown={e => controls.start(e)} data-testid="sheet-handle" className="shrink-0 flex justify-center pt-3 pb-2 touch-none cursor-grab active:cursor-grabbing">
+        <span className="h-1.5 w-11 rounded-full bg-slate-300 dark:bg-slate-600" />
+      </div>
+    ),
+    motionProps: {
+      initial: { y: '100%' },
+      animate: { y: 0 },
+      exit: { y: '100%' },
+      transition: { type: 'spring' as const, damping: 34, stiffness: 340 },
+      drag: 'y' as const,
+      dragControls: controls,
+      dragListener: false,
+      dragConstraints: { top: 0, bottom: 0 },
+      dragElastic: { top: 0, bottom: 1 },
+      onDragEnd: (_: unknown, info: PanInfo) => { if (info.offset.y > 110 || info.velocity.y > 600) onClose(); },
+    },
+  };
+}
 
 interface DialogProps {
   isOpen: boolean;
@@ -17,11 +48,12 @@ interface DialogProps {
 
 /**
  * Modal dialog: focus moves in and stays in, Escape and the backdrop close it,
- * the page behind does not scroll, and focus returns to where it was.
+ * the page behind does not scroll, and focus returns to where it was. A bottom sheet on phones.
  */
 export function Dialog({ isOpen, onClose, label, children, className, top = false }: DialogProps) {
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
+  const { phone, handle, motionProps } = useSheet(onClose);
   close.current = onClose;
 
   useEffect(() => {
@@ -65,7 +97,7 @@ export function Dialog({ isOpen, onClose, label, children, className, top = fals
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
           onMouseDown={e => e.target === e.currentTarget && onClose()}
-          className="fixed inset-0 z-[101] flex flex-col items-center p-4 overflow-y-auto bg-black/30 backdrop-blur-sm"
+          className={cn('fixed inset-0 z-[101] flex flex-col items-center p-4 overflow-y-auto bg-black/30 backdrop-blur-sm', phone && 'justify-end p-0 overflow-hidden bg-slate-950/55')}
         >
           <motion.div
             ref={panel}
@@ -77,13 +109,16 @@ export function Dialog({ isOpen, onClose, label, children, className, top = fals
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            {...motionProps}
             className={cn(
               'shrink-0 bg-white dark:bg-slate-800 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.5)] w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-700 outline-none',
               top ? 'mt-[8vh] mb-auto' : 'my-auto',
               className,
+              phone && ['sheet m-0 max-w-none flex flex-col rounded-t-[32px] rounded-b-none border-0', top ? 'h-[90dvh]' : 'max-h-[90dvh]'],
             )}
           >
-            {children}
+            {handle}
+            <div className={phone ? 'min-h-0 overflow-y-auto overscroll-contain sheet-body' : 'contents'}>{children}</div>
           </motion.div>
         </motion.div>
       )}

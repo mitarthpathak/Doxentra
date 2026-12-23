@@ -37,7 +37,7 @@ export function TwinPanel({ doc, onDocumentChange }: { doc: DocumentResult; onDo
     } catch (err: any) { setError(err?.message || 'Could not save the decision.'); }
     finally { setBusy(false); }
   };
-  return <section className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-4" data-testid="twin-panel">
+  return <section className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-4" data-testid="twin-panel">
     <div>
       <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">Document Twin + Change Radar</p>
       <h3 className="text-xl font-headline font-bold mt-1">{twin.changes.length} changed field{twin.changes.length === 1 ? '' : 's'}</h3>

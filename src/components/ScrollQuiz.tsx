@@ -488,7 +488,7 @@ export function ScrollQuiz({ data }: { data: any }) {
     <div ref={containerRef} className="relative">
       {/* Section Header */}
       <motion.div
-        className="mb-14 lg:mb-10"
+        className="mb-14 max-md:mb-10 lg:mb-10"
         style={{ y: parallaxY }}
       >
         <div className="flex items-center gap-3 sm:gap-4 mb-4">
@@ -505,7 +505,7 @@ export function ScrollQuiz({ data }: { data: any }) {
       </motion.div>
 
       {/* Quiz Container */}
-      <div ref={cardRef} className="relative bg-surface-container-low rounded-[40px] border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div ref={cardRef} className="relative bg-surface-container-low rounded-[40px] max-md:rounded-[28px] max-md:bg-surface-container-lowest max-md:dark:bg-[#172033] border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
         {/* Decorative background blobs */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <motion.div
@@ -543,7 +543,7 @@ export function ScrollQuiz({ data }: { data: any }) {
         </div>
 
         {/* Main question area */}
-        <div className="relative z-10 p-5 sm:p-10 min-h-[480px]">
+        <div className="relative z-10 p-5 sm:p-10 min-h-[480px] max-md:min-h-0">
           <AnimatePresence mode="wait">
             {!isCompleted ? (
               <QuestionCard

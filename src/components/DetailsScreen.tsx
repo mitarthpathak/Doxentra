@@ -119,16 +119,16 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
   const complexity = Number(metadata.complexity) || 5;
 
   return (
-    <div className="space-y-8 md:space-y-12 py-6 md:py-8 relative">
+    <div className="space-y-8 md:space-y-12 py-4 md:py-8 relative">
 
       {/* ─── Validation and review of the source document (maps built from a document only) ── */}
       {onOpenDocument && <DocumentCheckSummary documentId={data?.id} masked={masked} onOpenDocument={onOpenDocument} />}
 
       {/* ─── Top Hero Card with PDF info ──────────────────────── */}
-      <div className="relative md:h-64 rounded-[40px] overflow-hidden group">
+      <div className="relative md:h-64 max-md:rounded-[28px] rounded-[40px] overflow-hidden group">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-secondary/10 to-tertiary/20 transition-transform duration-700 group-hover:scale-105" />
         <div className="absolute inset-0 bg-gradient-to-br from-white/90 via-white/50 to-transparent dark:from-slate-900/90 dark:via-slate-900/70 dark:to-slate-900/30 backdrop-blur-[2px]"></div>
-        <div className="relative min-h-64 md:absolute md:inset-0 p-6 sm:p-8 md:p-10 flex flex-col justify-between gap-5 md:gap-0">
+        <div className="relative md:min-h-64 md:absolute md:inset-0 p-6 sm:p-8 md:p-10 flex flex-col justify-between gap-5 md:gap-0">
           <div className="flex flex-wrap justify-between items-start gap-3">
             {/* PDF file badge */}
             <div className="flex items-center gap-3 max-lg:min-w-0 max-lg:max-w-full px-5 py-2.5 bg-white/70 dark:bg-slate-800/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
@@ -215,14 +215,14 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
           </div>
 
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4">
-            <div className="bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div className="phone-panel bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
               <p className="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-on-surface-variant mb-3 sm:mb-4 opacity-50">Syllabus Complexity</p>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <p className="text-2xl sm:text-4xl font-headline font-bold text-primary">Level {String(complexity).padStart(2, '0')}</p>
                 <p className="text-xs font-bold text-slate-400">/ 10</p>
               </div>
             </div>
-            <div className="bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div className="phone-panel bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
               <p className="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-on-surface-variant mb-3 sm:mb-4 opacity-50">Semantic Context</p>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <p className="text-2xl sm:text-4xl font-headline font-bold text-tertiary">{nodeCount}</p>
@@ -232,7 +232,7 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
           </div>
 
           {/* Exploration Progress */}
-          <div className="bg-surface-container-low p-6 sm:p-10 rounded-[40px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+          <div className="phone-panel bg-surface-container-low p-6 sm:p-10 rounded-[40px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
             <div className="flex justify-between items-center gap-4">
               <div className="max-lg:min-w-0">
                 <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">Exploration Progress</p>
@@ -262,7 +262,7 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
           {!isRelatedMaximized && (
             <motion.div
               layoutId="related-container"
-              className="bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-4 sm:space-y-6"
+              className="phone-panel bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-4 sm:space-y-6"
             >
               <div className="flex justify-between items-center gap-3 lg:gap-0">
                 <div className="flex items-center gap-3 max-lg:min-w-0">
@@ -353,13 +353,13 @@ function RoadmapItem({ number, title, status, desc, active = false, onStudy, onE
             {String(status || '').replace('-', ' ')}
           </span>
         </div>
-        <p className="text-[10px] text-on-surface-variant leading-relaxed">
+        <p className="text-[10px] max-md:text-[13px] text-on-surface-variant leading-relaxed">
           {desc}
         </p>
         {active && (
           <div className="flex gap-3 mt-4">
-            <button onClick={onStudy} className="flex-1 py-3 lg:py-2 bg-primary text-on-primary text-[10px] font-bold rounded-lg hover:opacity-90">Study in Graph</button>
-            <button onClick={onExercises} className="flex-1 py-3 lg:py-2 bg-surface-container-highest text-on-surface text-[10px] font-bold rounded-lg hover:bg-surface-bright">Take the Quiz</button>
+            <button onClick={onStudy} className="flex-1 py-3 lg:py-2 bg-primary text-on-primary text-[10px] max-md:text-[13px] font-bold rounded-lg max-md:rounded-xl hover:opacity-90">Study in Graph</button>
+            <button onClick={onExercises} className="flex-1 py-3 lg:py-2 bg-surface-container-highest text-on-surface text-[10px] max-md:text-[13px] font-bold rounded-lg max-md:rounded-xl hover:bg-surface-bright">Take the Quiz</button>
           </div>
         )}
       </div>
@@ -382,7 +382,7 @@ function RelatedModule({ icon, title, desc, large = false }: { icon: string; tit
       </div>
       <div className="min-w-0">
         <h5 className={cn('font-bold transition-colors group-hover:text-primary truncate', large ? 'text-lg sm:text-xl' : 'text-sm')}>{title}</h5>
-        <p className={cn('text-on-surface-variant font-medium line-clamp-2', large ? 'text-xs mt-1' : 'text-[10px]')}>{desc}</p>
+        <p className={cn('text-on-surface-variant font-medium line-clamp-2', large ? 'text-xs mt-1' : 'text-[10px] max-md:text-xs')}>{desc}</p>
       </div>
     </div>
   );

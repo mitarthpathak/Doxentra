@@ -51,7 +51,7 @@ export function DocumentCheckSummary({ documentId, masked = false, onOpenDocumen
   const band = confidenceBand(doc.overallConfidence);
 
   return (
-    <div className="bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-6" data-testid="document-check-summary">
+    <div className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-6" data-testid="document-check-summary">
       <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4">
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">Document check</p>
