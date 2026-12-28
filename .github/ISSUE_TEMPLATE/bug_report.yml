@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work, or a document was read wrongly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public. Never attach a real document or ID.** Use a file from `samples/`, or invent the details."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Upload samples/a-invoice-digital.pdf
+        2. Open ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Processing mode
+      options: [Deep Intelligence, High-Privacy, Does not matter]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: Windows 11, Chrome 143
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or console errors

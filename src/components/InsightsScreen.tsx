@@ -379,15 +379,13 @@ export function InsightsScreen({
             <Card title="Largest sellers" note="By invoice total">
               <BarList
                 label="Invoice total per seller"
-                items={spend.byVendor
-                  .slice(0, 6)
-                  .map((v, i) => ({
-                    key: `${i}`,
-                    label: v.name,
-                    value: v.total,
-                    display: full(v.total),
-                    note: plural(v.count, 'invoice'),
-                  }))}
+                items={spend.byVendor.slice(0, 6).map((v, i) => ({
+                  key: `${i}`,
+                  label: v.name,
+                  value: v.total,
+                  display: full(v.total),
+                  note: plural(v.count, 'invoice'),
+                }))}
               />
               {spend.byVendor.length > 6 && (
                 <p className="text-xs text-on-surface-variant mt-3">and {spend.byVendor.length - 6} more</p>

@@ -65,11 +65,11 @@ if (process.argv.includes('--isolated-child')) {
     });
   } finally {
     // Refuses to delete anything but its own temporary folder.
-    // eslint-disable-next-line no-unsafe-finally
     if (
       path.dirname(temporary) !== path.resolve(os.tmpdir()) ||
       !path.basename(temporary).startsWith('doxentra-ocr-runtime-')
     )
+      // eslint-disable-next-line no-unsafe-finally
       throw new Error('Invalid OCR check directory');
     await rm(temporary, { recursive: true, force: true });
   }

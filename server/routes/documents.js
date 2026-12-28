@@ -214,12 +214,10 @@ router.post('/documents/:id/concept-map', requireOwner, mapLimiter, async (req, 
 
   const text = (doc.extraction?.rawTextByPage || []).join('\n\n').trim();
   if (!text) {
-    return res
-      .status(422)
-      .json({
-        success: false,
-        error: 'No readable text was found in this document, so a concept map cannot be built.',
-      });
+    return res.status(422).json({
+      success: false,
+      error: 'No readable text was found in this document, so a concept map cannot be built.',
+    });
   }
   let result;
   let warning;

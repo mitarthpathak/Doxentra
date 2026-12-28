@@ -26,19 +26,17 @@ export async function readOcrInput(input, { config, deadline = Infinity, depende
     for (const page of pages) {
       if (Date.now() >= deadline) {
         records.push(
-          ...pages
-            .slice(records.length)
-            .map(page => ({
-              page,
-              reads: config.engines.map(engine => ({
-                engine,
-                status: 'failed',
-                error: 'OCR_TIMEOUT',
-                text: '',
-                words: [],
-                lines: [],
-              })),
+          ...pages.slice(records.length).map(page => ({
+            page,
+            reads: config.engines.map(engine => ({
+              engine,
+              status: 'failed',
+              error: 'OCR_TIMEOUT',
+              text: '',
+              words: [],
+              lines: [],
             })),
+          })),
         );
         break;
       }

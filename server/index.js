@@ -102,12 +102,10 @@ app.use((err, _req, res, _next) => {
   }
   const status = err?.status && err.status < 500 ? err.status : 500;
   if (status === 500) console.error('[Server] Unhandled error:', err);
-  res
-    .status(status)
-    .json({
-      success: false,
-      error: status === 500 ? 'Something went wrong on the server. Please try again.' : err.message,
-    });
+  res.status(status).json({
+    success: false,
+    error: status === 500 ? 'Something went wrong on the server. Please try again.' : err.message,
+  });
 });
 
 process.on('unhandledRejection', reason => {
