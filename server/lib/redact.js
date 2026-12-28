@@ -17,7 +17,20 @@
  */
 import { asciiDigits } from './normalize.js';
 
-const NAME_KEYS = new Set(['student_name', 'recipient_name', 'applicant_name', 'holder_name', 'father_or_guardian_name', 'mother_name', 'addressed_to', 'name', 'full_name', 'person_name', 'author', 'author_name']);
+const NAME_KEYS = new Set([
+  'student_name',
+  'recipient_name',
+  'applicant_name',
+  'holder_name',
+  'father_or_guardian_name',
+  'mother_name',
+  'addressed_to',
+  'name',
+  'full_name',
+  'person_name',
+  'author',
+  'author_name',
+]);
 const ID_KEYS = new Set(['roll_number', 'enrollment_number', 'application_number', 'id_number', 'certificate_number']);
 const ADDRESS_KEYS = new Set(['address']);
 
@@ -44,9 +57,13 @@ export function maskKeepLast(value, keep = 4) {
   return s.replace(/[A-Za-z0-9]/g, c => (left-- > 0 ? 'X' : c));
 }
 
-export const maskName = value => String(value).trim().split(/\s+/)
-  .filter(w => !/^(mr|mrs|ms|dr|shri|smt|kumari|km|sri)\.?$/i.test(w))
-  .map(w => `${[...w][0].toUpperCase()}.`).join(' ');
+export const maskName = value =>
+  String(value)
+    .trim()
+    .split(/\s+/)
+    .filter(w => !/^(mr|mrs|ms|dr|shri|smt|kumari|km|sri)\.?$/i.test(w))
+    .map(w => `${[...w][0].toUpperCase()}.`)
+    .join(' ');
 
 export function maskEmail(value) {
   const [user, domain] = String(value).split('@');
@@ -61,7 +78,11 @@ export function maskDate(value) {
 }
 
 const isIndividualPan = v => /^[A-Z]{3}P[A-Z]\d{4}[A-Z]$/.test(v);
-const panIn = v => (asciiDigits(v).toUpperCase().replace(/[\s-]/g, '').match(/[A-Z]{5}\d{4}[A-Z]/) || [])[0] || '';
+const panIn = v =>
+  (asciiDigits(v)
+    .toUpperCase()
+    .replace(/[\s-]/g, '')
+    .match(/[A-Z]{5}\d{4}[A-Z]/) || [])[0] || '';
 
 /** ?redact=1 (or true / yes) on a request. */
 export const wantsRedaction = query => /^(1|true|yes)$/i.test(String(query?.redact || ''));
@@ -75,8 +96,10 @@ export function maskField(field) {
   if (field.type === 'email' || field.key === 'email') return { kind: 'email', masked: maskEmail(v) };
   if (field.type === 'phone' || field.key === 'phone') return { kind: 'phone', masked: maskKeepLast(v, 4) };
   if (ADDRESS_KEYS.has(field.key)) return { kind: 'address', masked: '[address withheld]' };
-  if (field.format === 'pincode' || field.key === 'pincode') return { kind: 'address', masked: v.replace(/(\d{3})\d{3}/, '$1XXX') };
-  if (field.format === 'pan' || field.format === 'gstin') return isIndividualPan(panIn(v)) ? { kind: 'pan', masked: maskKeepLast(v, 4) } : null;
+  if (field.format === 'pincode' || field.key === 'pincode')
+    return { kind: 'address', masked: v.replace(/(\d{3})\d{3}/, '$1XXX') };
+  if (field.format === 'pan' || field.format === 'gstin')
+    return isIndividualPan(panIn(v)) ? { kind: 'pan', masked: maskKeepLast(v, 4) } : null;
   if (field.key === 'bank_account_number') return { kind: 'bank', masked: maskKeepLast(v, 4) };
   if (ID_KEYS.has(field.key)) return { kind: 'id', masked: maskKeepLast(v, field.key === 'id_number' ? 4 : 3) };
   return null;
@@ -94,8 +117,12 @@ const SWEEPS = [
 /** A function that masks a piece of free text with the given replacements. */
 function textMasker(replacements) {
   // Longest first, so "Asha Verma" goes before "Asha".
-  const pairs = [...replacements].filter(([from]) => from && from.length >= 3).sort((a, b) => b[0].length - a[0].length);
-  const re = pairs.length ? new RegExp(pairs.map(([from]) => escapeRe(from).replace(/\s+/g, '[\\s_.-]+')).join('|'), 'giu') : null;
+  const pairs = [...replacements]
+    .filter(([from]) => from && from.length >= 3)
+    .sort((a, b) => b[0].length - a[0].length);
+  const re = pairs.length
+    ? new RegExp(pairs.map(([from]) => escapeRe(from).replace(/\s+/g, '[\\s_.-]+')).join('|'), 'giu')
+    : null;
   const lookup = new Map(pairs.map(([from, to]) => [normalized(from), to]));
   return text => {
     if (text == null || typeof text !== 'string') return text;
@@ -124,7 +151,11 @@ function collect(replacements, fields = [], entities = []) {
     if (typeof f.normalizedValue === 'string' && f.normalizedValue !== f.value) {
       replacements.set(f.normalizedValue, m.kind === 'dob' ? maskDate(f.normalizedValue) : m.masked);
     }
-    if (f.review?.original?.value) replacements.set(String(f.review.original.value), maskField({ ...f, value: f.review.original.value })?.masked || m.masked);
+    if (f.review?.original?.value)
+      replacements.set(
+        String(f.review.original.value),
+        maskField({ ...f, value: f.review.original.value })?.masked || m.masked,
+      );
   }
   // People named only in the entities are masked too.
   for (const e of entities) {
@@ -134,7 +165,8 @@ function collect(replacements, fields = [], entities = []) {
 }
 
 // In file names, initials without dots or spaces: asha-verma.pdf → AV.pdf.
-const filenameMasker = replacements => textMasker(new Map([...replacements].map(([from, to]) => [from, to.replace(/\.\s*/g, '').replace(/\s+/g, '_')])));
+const filenameMasker = replacements =>
+  textMasker(new Map([...replacements].map(([from, to]) => [from, to.replace(/\.\s*/g, '').replace(/\s+/g, '_')])));
 
 /**
  * Maskers for text that mentions several documents (cross-document issues,
@@ -169,10 +201,19 @@ export function redactDocument(doc) {
     const f = byKey.get(key);
     return (f && maskField({ ...f, value: v })?.masked) || mask(v);
   };
-  const maskDeep = v => (typeof v === 'string' ? mask(v) : Array.isArray(v) ? v.map(maskDeep)
-    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([key, value]) => [key, maskDeep(value)])) : v);
-  const maskCandidates = f => (f.candidates || []).map(c => ({ ...maskDeep(c),
-    ...(maskField({ ...f, value: c.value }) ? { lowConfidenceTokens: [] } : {}) }));
+  const maskDeep = v =>
+    typeof v === 'string'
+      ? mask(v)
+      : Array.isArray(v)
+        ? v.map(maskDeep)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).map(([key, value]) => [key, maskDeep(value)]))
+          : v;
+  const maskCandidates = f =>
+    (f.candidates || []).map(c => ({
+      ...maskDeep(c),
+      ...(maskField({ ...f, value: c.value }) ? { lowConfidenceTokens: [] } : {}),
+    }));
 
   return {
     ...doc,
@@ -184,21 +225,54 @@ export function redactDocument(doc) {
       ...(f.candidates ? { candidates: maskCandidates(f) } : {}),
       ...(f.ocr ? { ocr: maskDeep(f.ocr) } : {}),
       sourceQuote: mask(f.sourceQuote),
-      ...(f.masked ? {} : { value: mask(f.value), normalizedValue: maskDeep(f.normalizedValue), transliteration: mask(f.transliteration) }),
+      ...(f.masked
+        ? {}
+        : {
+            value: mask(f.value),
+            normalizedValue: maskDeep(f.normalizedValue),
+            transliteration: mask(f.transliteration),
+          }),
       // The AI's own answer kept by a review: every text in it (value, normalised value, quote).
-      ...(f.review ? { review: { ...f.review, by: maskEmail(f.review.by),
-        original: Object.fromEntries(Object.entries(f.review.original || {}).map(([k, v]) => [k, maskDeep(v)])) } } : {}),
+      ...(f.review
+        ? {
+            review: {
+              ...f.review,
+              by: maskEmail(f.review.by),
+              original: Object.fromEntries(Object.entries(f.review.original || {}).map(([k, v]) => [k, maskDeep(v)])),
+            },
+          }
+        : {}),
     })),
     entities: (doc.entities || []).map(e => ({ ...e, value: mask(e.value), sourceQuote: mask(e.sourceQuote) })),
-    tables: (doc.tables || []).map(t => ({ ...t, title: mask(t.title), columns: maskDeep(t.columns), rows: maskDeep(t.rows) })),
+    tables: (doc.tables || []).map(t => ({
+      ...t,
+      title: mask(t.title),
+      columns: maskDeep(t.columns),
+      rows: maskDeep(t.rows),
+    })),
     issues: (doc.issues || []).map(i => ({ ...i, message: mask(i.message) })),
-    review: doc.review ? { ...doc.review, approvedBy: doc.review.approvedBy ? maskEmail(doc.review.approvedBy) : doc.review.approvedBy } : doc.review,
-    audit: (doc.audit || []).map(a => ({ ...a, by: maskEmail(a.by), from: maskTrail(a.fieldKey, a.from), to: maskTrail(a.fieldKey, a.to), note: mask(a.note) })),
+    review: doc.review
+      ? { ...doc.review, approvedBy: doc.review.approvedBy ? maskEmail(doc.review.approvedBy) : doc.review.approvedBy }
+      : doc.review,
+    audit: (doc.audit || []).map(a => ({
+      ...a,
+      by: maskEmail(a.by),
+      from: maskTrail(a.fieldKey, a.from),
+      to: maskTrail(a.fieldKey, a.to),
+      note: mask(a.note),
+    })),
     // Translations name people in another script; they are not shown while masking.
     translations: {},
     ...(doc.rawTextByPage ? { rawTextByPage: maskDeep(doc.rawTextByPage) } : {}),
     ...(doc.textByPage ? { textByPage: maskDeep(doc.textByPage) } : {}),
-    ...(doc.needs_review ? { needs_review: doc.needs_review.map(item => ({ ...maskDeep(item), candidates: maskCandidates(byKey.get(item.field) || { candidates: item.candidates }) })) } : {}),
+    ...(doc.needs_review
+      ? {
+          needs_review: doc.needs_review.map(item => ({
+            ...maskDeep(item),
+            candidates: maskCandidates(byKey.get(item.field) || { candidates: item.candidates }),
+          })),
+        }
+      : {}),
     redacted: true,
     redaction: {
       fields: maskedFields,
@@ -213,8 +287,12 @@ export function redactCrossIssues(issues, docs) {
   return issues.map(i => ({
     ...i,
     message: m.text(i.message),
-    refs: i.refs.map(r => ({ ...r, title: m.text(r.title), filename: m.filename(r.filename),
-      value: r.value == null ? r.value : maskField({ key: r.fieldKey, value: r.value })?.masked ?? m.text(r.value) })),
+    refs: i.refs.map(r => ({
+      ...r,
+      title: m.text(r.title),
+      filename: m.filename(r.filename),
+      value: r.value == null ? r.value : (maskField({ key: r.fieldKey, value: r.value })?.masked ?? m.text(r.value)),
+    })),
   }));
 }
 

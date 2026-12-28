@@ -14,23 +14,42 @@ test('sniffType recognises files by magic bytes', () => {
 
 test('detectFileType trusts content, not the name or declared type', () => {
   // A PNG renamed to .pdf is still a PNG.
-  assert.deepEqual(detectFileType(makePng(), { originalname: 'scan.pdf', mimetype: 'application/pdf' }),
-    { type: 'png', mimeType: 'image/png', kind: 'image', label: 'PNG' });
+  assert.deepEqual(detectFileType(makePng(), { originalname: 'scan.pdf', mimetype: 'application/pdf' }), {
+    type: 'png',
+    mimeType: 'image/png',
+    kind: 'image',
+    label: 'PNG',
+  });
   assert.equal(detectFileType(JPEG_HEADER, { originalname: 'photo.bin' }).mimeType, 'image/jpeg');
   assert.equal(detectFileType(makePdf([['x']]), {}).kind, 'pdf');
 });
 
 test('detectFileType rejects fake, empty, HEIC and oversized files with clear messages', () => {
-  assert.throws(() => detectFileType(Buffer.from('not really a png'), { originalname: 'a.png', mimetype: 'image/png' }),
-    e => e.status === 400 && /not a valid image/.test(e.message));
-  assert.throws(() => detectFileType(Buffer.from('plain text'), { originalname: 'a.pdf' }),
-    e => e.status === 400 && /not a valid PDF/.test(e.message));
-  assert.throws(() => detectFileType(Buffer.from('hello'), { originalname: 'notes.txt' }),
-    e => e.status === 400 && /PDF, PNG, JPG or WEBP/.test(e.message));
-  assert.throws(() => detectFileType(HEIC_HEADER, { originalname: 'IMG_1.jpg' }), e => /HEIC/.test(e.message));
-  assert.throws(() => detectFileType(Buffer.alloc(0)), e => e.status === 400);
+  assert.throws(
+    () => detectFileType(Buffer.from('not really a png'), { originalname: 'a.png', mimetype: 'image/png' }),
+    e => e.status === 400 && /not a valid image/.test(e.message),
+  );
+  assert.throws(
+    () => detectFileType(Buffer.from('plain text'), { originalname: 'a.pdf' }),
+    e => e.status === 400 && /not a valid PDF/.test(e.message),
+  );
+  assert.throws(
+    () => detectFileType(Buffer.from('hello'), { originalname: 'notes.txt' }),
+    e => e.status === 400 && /PDF, PNG, JPG or WEBP/.test(e.message),
+  );
+  assert.throws(
+    () => detectFileType(HEIC_HEADER, { originalname: 'IMG_1.jpg' }),
+    e => /HEIC/.test(e.message),
+  );
+  assert.throws(
+    () => detectFileType(Buffer.alloc(0)),
+    e => e.status === 400,
+  );
   const big = Buffer.concat([JPEG_HEADER, Buffer.alloc(MAX_UPLOAD_BYTES)]);
-  assert.throws(() => detectFileType(big), e => e.status === 413 && /4 MB/.test(e.message));
+  assert.throws(
+    () => detectFileType(big),
+    e => e.status === 413 && /4 MB/.test(e.message),
+  );
 });
 
 test('precheckUpload filters by declared type/extension before buffering', () => {

@@ -17,7 +17,12 @@ export const QUALITY_RULES = [
   ['image.blurry', 'warning', 'quality', 'The photo or scan is out of focus, so OCR may misread characters.'],
   ['image.dark', 'warning', 'quality', 'The photo or scan is too dark.'],
   ['image.low_contrast', 'warning', 'quality', 'The text is faint against the paper (washed out or low contrast).'],
-  ['image.low_resolution', 'info', 'quality', 'The image is small (long edge under 1000 px); small print may be unreadable.'],
+  [
+    'image.low_resolution',
+    'info',
+    'quality',
+    'The image is small (long edge under 1000 px); small print may be unreadable.',
+  ],
 ];
 
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -30,16 +35,32 @@ export function qualityProblems(quality) {
   const longEdge = Math.max(num(quality.width) ?? Infinity, num(quality.height) ?? 0);
   const out = [];
   if (sharpness != null && sharpness < t.sharpness) {
-    out.push({ rule: 'image.blurry', severity: 'warning', message: `The image looks blurry (sharpness ${Math.round(sharpness)}, should be at least ${t.sharpness}); values read from it may be wrong. Retake the photo in focus for a better result.` });
+    out.push({
+      rule: 'image.blurry',
+      severity: 'warning',
+      message: `The image looks blurry (sharpness ${Math.round(sharpness)}, should be at least ${t.sharpness}); values read from it may be wrong. Retake the photo in focus for a better result.`,
+    });
   }
   if (brightness != null && brightness < t.brightness) {
-    out.push({ rule: 'image.dark', severity: 'warning', message: `The image is too dark (paper brightness ${Math.round(brightness)} of 255). Retake it in better light.` });
+    out.push({
+      rule: 'image.dark',
+      severity: 'warning',
+      message: `The image is too dark (paper brightness ${Math.round(brightness)} of 255). Retake it in better light.`,
+    });
   }
   if (contrast != null && contrast < t.contrast) {
-    out.push({ rule: 'image.low_contrast', severity: 'warning', message: `The text is faint (contrast ${Math.round(contrast)}, should be at least ${t.contrast}); some characters may be misread.` });
+    out.push({
+      rule: 'image.low_contrast',
+      severity: 'warning',
+      message: `The text is faint (contrast ${Math.round(contrast)}, should be at least ${t.contrast}); some characters may be misread.`,
+    });
   }
   if (Number.isFinite(longEdge) && longEdge < t.longEdge) {
-    out.push({ rule: 'image.low_resolution', severity: 'info', message: `The image is small (${Math.round(num(quality.width))}×${Math.round(num(quality.height))} px); small print may be unreadable.` });
+    out.push({
+      rule: 'image.low_resolution',
+      severity: 'info',
+      message: `The image is small (${Math.round(num(quality.width))}×${Math.round(num(quality.height))} px); small print may be unreadable.`,
+    });
   }
   return out;
 }
@@ -57,7 +78,11 @@ export function sanitizeQuality(q) {
     if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.round(v * 1000) / 1000;
     else if (typeof v === 'boolean') out[k] = v;
     else if (typeof v === 'string') out[k] = v.slice(0, 200);
-    else if (Array.isArray(v)) out[k] = v.filter(x => typeof x === 'string').slice(0, 10).map(x => x.slice(0, 200));
+    else if (Array.isArray(v))
+      out[k] = v
+        .filter(x => typeof x === 'string')
+        .slice(0, 10)
+        .map(x => x.slice(0, 200));
   }
   return out;
 }

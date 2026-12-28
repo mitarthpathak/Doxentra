@@ -90,8 +90,11 @@ app.use((err, _req, res, _next) => {
     const tooMany = err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE';
     return res.status(tooBig ? 413 : 400).json({
       success: false,
-      error: tooBig ? `File is too large. Maximum size is ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`
-        : tooMany ? 'Too many files in one request. Please upload fewer files at a time.' : err.message,
+      error: tooBig
+        ? `File is too large. Maximum size is ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`
+        : tooMany
+          ? 'Too many files in one request. Please upload fewer files at a time.'
+          : err.message,
     });
   }
   if (err?.type === 'entity.parse.failed') {
@@ -99,7 +102,12 @@ app.use((err, _req, res, _next) => {
   }
   const status = err?.status && err.status < 500 ? err.status : 500;
   if (status === 500) console.error('[Server] Unhandled error:', err);
-  res.status(status).json({ success: false, error: status === 500 ? 'Something went wrong on the server. Please try again.' : err.message });
+  res
+    .status(status)
+    .json({
+      success: false,
+      error: status === 500 ? 'Something went wrong on the server. Please try again.' : err.message,
+    });
 });
 
 process.on('unhandledRejection', reason => {

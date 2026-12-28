@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chunkText, extractiveAnswer, passagesOf, quoteSupported, rankPassages, selectSources, shapeAnswer } from '../lib/ask.js';
+import {
+  chunkText,
+  extractiveAnswer,
+  passagesOf,
+  quoteSupported,
+  rankPassages,
+  selectSources,
+  shapeAnswer,
+} from '../lib/ask.js';
 import { makePdf } from './helpers/files.js';
 import { fakeGemini } from './helpers/fakeGemini.js';
 
@@ -11,25 +19,68 @@ process.env.AUTH_SECRET = 'test-secret';
 process.env.VERCEL = '1';
 
 const invoiceDoc = {
-  _id: 'inv1', filename: 'invoice.pdf',
+  _id: 'inv1',
+  filename: 'invoice.pdf',
   extraction: {
-    title: 'Tax invoice ET/0147', docTypeLabel: 'Invoice', summary: 'Tax invoice from Example Traders to Sample Retail Co for ₹18,880.', pageCount: 1,
+    title: 'Tax invoice ET/0147',
+    docTypeLabel: 'Invoice',
+    summary: 'Tax invoice from Example Traders to Sample Retail Co for ₹18,880.',
+    pageCount: 1,
     fields: [
-      { key: 'invoice_number', label: 'Invoice number', value: 'ET/2024-25/0147', page: 1, sourceQuote: 'Invoice No: ET/2024-25/0147', confidence: 0.98 },
-      { key: 'total_amount', label: 'Total amount', value: '₹ 18,880.00', normalizedValue: 18880, page: 1, sourceQuote: 'Total ₹ 18,880.00', confidence: 0.97 },
+      {
+        key: 'invoice_number',
+        label: 'Invoice number',
+        value: 'ET/2024-25/0147',
+        page: 1,
+        sourceQuote: 'Invoice No: ET/2024-25/0147',
+        confidence: 0.98,
+      },
+      {
+        key: 'total_amount',
+        label: 'Total amount',
+        value: '₹ 18,880.00',
+        normalizedValue: 18880,
+        page: 1,
+        sourceQuote: 'Total ₹ 18,880.00',
+        confidence: 0.97,
+      },
       { key: 'due_date', label: 'Due date', value: null },
     ],
-    issues: [{ severity: 'warning', type: 'format', fieldKeys: ['seller_gstin'], message: 'Seller GSTIN "27XYZ" is not a valid GSTIN format.' }],
-    rawTextByPage: ['TAX INVOICE\nExample Traders Pvt Ltd\nInvoice No: ET/2024-25/0147\nSubtotal ₹ 16,000.00\nTotal ₹ 18,880.00\nPayment Terms: Net 30'],
+    issues: [
+      {
+        severity: 'warning',
+        type: 'format',
+        fieldKeys: ['seller_gstin'],
+        message: 'Seller GSTIN "27XYZ" is not a valid GSTIN format.',
+      },
+    ],
+    rawTextByPage: [
+      'TAX INVOICE\nExample Traders Pvt Ltd\nInvoice No: ET/2024-25/0147\nSubtotal ₹ 16,000.00\nTotal ₹ 18,880.00\nPayment Terms: Net 30',
+    ],
   },
 };
 const noticeDoc = {
-  _id: 'not1', filename: 'notice.pdf',
+  _id: 'not1',
+  filename: 'notice.pdf',
   extraction: {
-    title: 'परीक्षा सूचना', docTypeLabel: 'Letter / notice / record', summary: 'Notice about the annual examinations starting 15 March 2024.', pageCount: 1,
-    fields: [{ key: 'deadline_date', label: 'Deadline', value: '10/03/2024', page: 1, sourceQuote: 'अंतिम तिथि: 10/03/2024', confidence: 0.9 }],
+    title: 'परीक्षा सूचना',
+    docTypeLabel: 'Letter / notice / record',
+    summary: 'Notice about the annual examinations starting 15 March 2024.',
+    pageCount: 1,
+    fields: [
+      {
+        key: 'deadline_date',
+        label: 'Deadline',
+        value: '10/03/2024',
+        page: 1,
+        sourceQuote: 'अंतिम तिथि: 10/03/2024',
+        confidence: 0.9,
+      },
+    ],
     issues: [],
-    rawTextByPage: ['वार्षिक परीक्षा 15 मार्च 2024 से आरंभ होंगी।\nअंतिम तिथि: 10/03/2024\nAnnual examinations begin on 15 March 2024.'],
+    rawTextByPage: [
+      'वार्षिक परीक्षा 15 मार्च 2024 से आरंभ होंगी।\nअंतिम तिथि: 10/03/2024\nAnnual examinations begin on 15 March 2024.',
+    ],
   },
 };
 
@@ -64,7 +115,10 @@ test('ranking finds the right field, in English and Hindi, ignoring question wor
 test('sources include document profiles so general questions work', () => {
   const { sources } = selectSources('summarise', [invoiceDoc]);
   assert.ok(sources.some(s => s.kind === 'profile'));
-  assert.ok(sources.some(s => s.kind === 'field'), 'single document without matches: fields are given');
+  assert.ok(
+    sources.some(s => s.kind === 'field'),
+    'single document without matches: fields are given',
+  );
   assert.equal(sources[0].id, 'S1');
 });
 
@@ -72,22 +126,32 @@ test('answers are renumbered by first use, unknown sources dropped, quotes verif
   const sources = selectSources('total amount invoice number', [invoiceDoc]).sources;
   const total = sources.find(s => s.fieldKey === 'total_amount');
   const number = sources.find(s => s.fieldKey === 'invoice_number');
-  const shaped = shapeAnswer({
-    answer: `Invoice ${'ET/2024-25/0147'} [${number.id}] totals ₹18,880 [${total.id}, S99] .`,
-    answerable: true,
-    citations: [
-      { source: total.id, quote: 'Total amount: ₹ 18,880.00' },
-      { source: number.id, quote: 'Invoice number: ET/2099-99/9999' }, // not what the source says
-      { source: 'S99', quote: 'made up' },
-    ],
-  }, sources);
+  const shaped = shapeAnswer(
+    {
+      answer: `Invoice ${'ET/2024-25/0147'} [${number.id}] totals ₹18,880 [${total.id}, S99] .`,
+      answerable: true,
+      citations: [
+        { source: total.id, quote: 'Total amount: ₹ 18,880.00' },
+        { source: number.id, quote: 'Invoice number: ET/2099-99/9999' }, // not what the source says
+        { source: 'S99', quote: 'made up' },
+      ],
+    },
+    sources,
+  );
   assert.equal(shaped.answer, 'Invoice ET/2024-25/0147 [1] totals ₹18,880 [2].');
-  assert.deepEqual(shaped.citations.map(c => c.fieldKey), ['invoice_number', 'total_amount']);
+  assert.deepEqual(
+    shaped.citations.map(c => c.fieldKey),
+    ['invoice_number', 'total_amount'],
+  );
   assert.equal(shaped.citations[1].verified, true);
   assert.equal(shaped.citations[0].verified, false, 'a quote that is not in the source is flagged');
   assert.equal(shaped.citations[0].page, 1);
   assert.equal(shaped.citations[0].documentId, 'inv1');
-  assert.equal(shapeAnswer({ answer: 'Not in the documents.', answerable: true, citations: [] }, sources).answerable, false, 'no citations: not answerable');
+  assert.equal(
+    shapeAnswer({ answer: 'Not in the documents.', answerable: true, citations: [] }, sources).answerable,
+    false,
+    'no citations: not answerable',
+  );
 });
 
 test('quoteSupported tolerates spacing and case but not changed numbers', () => {
@@ -102,7 +166,10 @@ test('extractive answer quotes the best passages with citations', () => {
   assert.equal(a.answerable, true);
   assert.match(a.answer, /Net 30/);
   assert.equal(a.citations[0].page, 1);
-  assert.equal(extractiveAnswer('zebra crossing', selectSources('zebra crossing', [invoiceDoc]).sources).answerable, false);
+  assert.equal(
+    extractiveAnswer('zebra crossing', selectSources('zebra crossing', [invoiceDoc]).sources).answerable,
+    false,
+  );
 });
 
 // ─── API ─────────────────────────────────────────────────────────────
@@ -117,33 +184,68 @@ test.before(async () => {
 });
 test.after(() => server?.close());
 const invoice = JSON.parse(readFileSync(new URL('./fixtures/gemini/invoice.json', import.meta.url)));
-const guest = () => ({ 'x-guest-id': `ask${Date.now()}${Math.random().toString(36).slice(2)}xxxxxxxxxxxx`.slice(0, 40) });
+const guest = () => ({
+  'x-guest-id': `ask${Date.now()}${Math.random().toString(36).slice(2)}xxxxxxxxxxxx`.slice(0, 40),
+});
 
 async function extractAs(headers) {
   setGeminiClient(fakeGemini([{ json: invoice }]));
   try {
     const fd = new FormData();
-    fd.append('files', new Blob([makePdf([['TAX INVOICE', 'Invoice No: INV-2024-0042', 'Seller: Example Traders Pvt Ltd', 'Total: Rs. 1,180.00', `Ref ${Math.random()}`]])], { type: 'application/pdf' }), 'invoice.pdf');
+    fd.append(
+      'files',
+      new Blob(
+        [
+          makePdf([
+            [
+              'TAX INVOICE',
+              'Invoice No: INV-2024-0042',
+              'Seller: Example Traders Pvt Ltd',
+              'Total: Rs. 1,180.00',
+              `Ref ${Math.random()}`,
+            ],
+          ]),
+        ],
+        { type: 'application/pdf' },
+      ),
+      'invoice.pdf',
+    );
     return (await (await fetch(base + '/extract', { method: 'POST', body: fd, headers })).json()).documents[0];
   } finally {
     setGeminiClient(null);
   }
 }
-const ask = (headers, body) => fetch(base + '/ask', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  .then(async r => ({ status: r.status, body: await r.json() }));
+const ask = (headers, body) =>
+  fetch(base + '/ask', {
+    method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(async r => ({ status: r.status, body: await r.json() }));
 
 test('POST /api/ask answers with verified citations to document and page', async () => {
   const g = guest();
   const doc = await extractAs(g);
-  const fake = fakeGemini([req => {
-    // The sources are numbered; cite the one holding the total.
-    const sources = req.contents[0].parts[1].text;
-    const id = sources.match(/\[(S\d+)\] \([^)]*extracted field\)\nTotal amount/)[1];
-    return { text: JSON.stringify({ answer: `The invoice total is Rs. 1,180.00 [${id}].`, answerable: true, citations: [{ source: id, quote: 'Total amount: Rs. 1,180.00' }], followUps: ['Who is the seller?'] }) };
-  }]);
+  const fake = fakeGemini([
+    req => {
+      // The sources are numbered; cite the one holding the total.
+      const sources = req.contents[0].parts[1].text;
+      const id = sources.match(/\[(S\d+)\] \([^)]*extracted field\)\nTotal amount/)[1];
+      return {
+        text: JSON.stringify({
+          answer: `The invoice total is Rs. 1,180.00 [${id}].`,
+          answerable: true,
+          citations: [{ source: id, quote: 'Total amount: Rs. 1,180.00' }],
+          followUps: ['Who is the seller?'],
+        }),
+      };
+    },
+  ]);
   setGeminiClient(fake);
   try {
-    const { status, body } = await ask(g, { question: 'What is the total amount?', history: [{ role: 'user', content: 'hi' }] });
+    const { status, body } = await ask(g, {
+      question: 'What is the total amount?',
+      history: [{ role: 'user', content: 'hi' }],
+    });
     assert.equal(status, 200);
     assert.equal(body.mode, 'ai');
     assert.equal(body.answer, 'The invoice total is Rs. 1,180.00 [1].');
@@ -171,7 +273,11 @@ test('POST /api/ask without the AI quotes the best passages; scope and access ar
 
   assert.equal((await ask(g, { question: '' })).status, 400);
   assert.equal((await ask({}, { question: 'x' })).status, 401);
-  assert.equal((await ask(guest(), { question: 'seller', documentId: doc.id })).status, 404, "another workspace's document");
+  assert.equal(
+    (await ask(guest(), { question: 'seller', documentId: doc.id })).status,
+    404,
+    "another workspace's document",
+  );
   const empty = await ask(guest(), { question: 'seller?' });
   assert.equal(empty.body.answerable, false);
   assert.equal(empty.body.documentCount, 0);

@@ -54,7 +54,10 @@ export function verhoeffDigit(digits) {
 }
 
 // ─── Aadhaar ────────────────────────────────────────────────────────
-const digitsOnly = s => String(s ?? '').replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x0966)).replace(/[\s-]/g, '');
+const digitsOnly = s =>
+  String(s ?? '')
+    .replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x0966))
+    .replace(/[\s-]/g, '');
 
 /**
  * Look at an Aadhaar number as printed. Returns
@@ -66,8 +69,14 @@ export function checkAadhaar(value) {
   if (/^[X*•]{8}\d{4}$/.test(s)) return { kind: 'masked', last4: s.slice(-4) };
   if (!/^\d+$/.test(s)) return { kind: 'invalid', reason: 'format', detail: 'it should be 12 digits' };
   if (s.length !== 12) return { kind: 'invalid', reason: 'length', detail: `it has ${s.length} digits instead of 12` };
-  if (/^[01]/.test(s)) return { kind: 'invalid', reason: 'first_digit', detail: 'Aadhaar numbers never start with 0 or 1' };
-  if (!verhoeffValid(s)) return { kind: 'invalid', reason: 'checksum', detail: 'its last digit fails the Verhoeff checksum, so a digit was probably misread or mistyped' };
+  if (/^[01]/.test(s))
+    return { kind: 'invalid', reason: 'first_digit', detail: 'Aadhaar numbers never start with 0 or 1' };
+  if (!verhoeffValid(s))
+    return {
+      kind: 'invalid',
+      reason: 'checksum',
+      detail: 'its last digit fails the Verhoeff checksum, so a digit was probably misread or mistyped',
+    };
   return { kind: 'full', digits: s, last4: s.slice(-4) };
 }
 
@@ -86,8 +95,16 @@ export const maskAadhaar = value => {
 
 // ─── PAN ────────────────────────────────────────────────────────────
 export const PAN_HOLDER_TYPES = {
-  P: 'individual', C: 'company', H: 'Hindu undivided family', F: 'firm / LLP', A: 'association of persons',
-  T: 'trust', B: 'body of individuals', L: 'local authority', J: 'artificial juridical person', G: 'government agency',
+  P: 'individual',
+  C: 'company',
+  H: 'Hindu undivided family',
+  F: 'firm / LLP',
+  A: 'association of persons',
+  T: 'trust',
+  B: 'body of individuals',
+  L: 'local authority',
+  J: 'artificial juridical person',
+  G: 'government agency',
 };
 
 /**
@@ -95,23 +112,36 @@ export const PAN_HOLDER_TYPES = {
  * Returns { valid, holderType?, problems: [{ reason, detail }] }.
  */
 export function checkPan(value, holderName) {
-  const s = String(value ?? '').toUpperCase().replace(/[\s-]/g, '');
+  const s = String(value ?? '')
+    .toUpperCase()
+    .replace(/[\s-]/g, '');
   const problems = [];
   if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s)) {
-    return { valid: false, problems: [{ reason: 'format', detail: 'a PAN is 5 letters, 4 digits and a letter (e.g. ABCPE1234F)' }] };
+    return {
+      valid: false,
+      problems: [{ reason: 'format', detail: 'a PAN is 5 letters, 4 digits and a letter (e.g. ABCPE1234F)' }],
+    };
   }
   const type = s[3];
   if (!PAN_HOLDER_TYPES[type]) {
-    problems.push({ reason: 'holder_type', detail: `its 4th letter "${type}" is not a valid holder type (P = individual, C = company, …)` });
+    problems.push({
+      reason: 'holder_type',
+      detail: `its 4th letter "${type}" is not a valid holder type (P = individual, C = company, …)`,
+    });
   }
   // Titles and a leading "The" / "M/s" are not part of the name the PAN is based on.
-  const name = String(holderName || '').replace(/(^|\s)(mr|mrs|ms|dr|shri|smt|kumari|m\/s|the)\.?\s+/gi, ' ').trim();
+  const name = String(holderName || '')
+    .replace(/(^|\s)(mr|mrs|ms|dr|shri|smt|kumari|m\/s|the)\.?\s+/gi, ' ')
+    .trim();
   const words = name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w));
   if (PAN_HOLDER_TYPES[type] && words.length) {
     // Individuals: the surname's initial; others: the first letter of the name.
     const expected = (type === 'P' ? words[words.length - 1] : words[0])[0].toUpperCase();
     if (s[4] !== expected) {
-      problems.push({ reason: 'name_initial', detail: `its 5th letter "${s[4]}" should be "${expected}", the initial of the ${type === 'P' ? 'surname' : 'name'} (${type === 'P' ? words[words.length - 1] : words[0]})` });
+      problems.push({
+        reason: 'name_initial',
+        detail: `its 5th letter "${s[4]}" should be "${expected}", the initial of the ${type === 'P' ? 'surname' : 'name'} (${type === 'P' ? words[words.length - 1] : words[0]})`,
+      });
     }
   }
   return { valid: !problems.length, holderType: PAN_HOLDER_TYPES[type] || null, problems };

@@ -11,7 +11,10 @@ for (const file of files) {
   const used = new Set();
   // <span className="material-symbols-outlined …">name</span> or {condition ? 'name' : 'other'}
   for (const [, body] of source.matchAll(/material-symbols-outlined[^>]*>([^<]*)</g)) {
-    for (const [, name] of body.includes('{') ? body.matchAll(/[?:|]\s*'([a-z0-9_]+)'/g) : body.matchAll(/^\s*([a-z0-9_]+)\s*$/g)) used.add(name);
+    for (const [, name] of body.includes('{')
+      ? body.matchAll(/[?:|]\s*'([a-z0-9_]+)'/g)
+      : body.matchAll(/^\s*([a-z0-9_]+)\s*$/g))
+      used.add(name);
   }
   // icon: 'name', icon="name", <Icon name="name"
   for (const [, name] of source.matchAll(/<Icon name="([a-z0-9_]+)"/g)) used.add(name);

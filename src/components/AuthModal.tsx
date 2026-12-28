@@ -71,9 +71,10 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
 
     setSubmitting(true);
     try {
-      const user = mode === 'signup'
-        ? await signup({ email: email.trim(), password, phone: phone.trim(), age: Number(age) })
-        : await login(email.trim(), password);
+      const user =
+        mode === 'signup'
+          ? await signup({ email: email.trim(), password, phone: phone.trim(), age: Number(age) })
+          : await login(email.trim(), password);
       resetForm();
       onAuth(user);
     } catch (err: any) {
@@ -90,7 +91,9 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
         <CloseButton onClick={onClose} />
 
         <div className="flex items-center gap-2 mb-6">
-          <span aria-hidden="true" className="material-symbols-outlined text-primary">hub</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-primary">
+            hub
+          </span>
           <span className="text-lg font-headline font-bold bg-gradient-to-br from-primary to-cyan-800 bg-clip-text text-transparent">
             Doxentra
           </span>
@@ -103,10 +106,10 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
             onClick={() => switchMode('signin')}
             aria-pressed={mode === 'signin'}
             className={cn(
-              "flex-1 py-2.5 text-sm font-bold rounded-lg transition-all duration-200",
-              mode === 'signin' 
-                ? "bg-white dark:bg-slate-600 text-on-surface shadow-sm" 
-                : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              'flex-1 py-2.5 text-sm font-bold rounded-lg transition-all duration-200',
+              mode === 'signin'
+                ? 'bg-white dark:bg-slate-600 text-on-surface shadow-sm'
+                : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200',
             )}
           >
             Sign In
@@ -116,10 +119,10 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
             onClick={() => switchMode('signup')}
             aria-pressed={mode === 'signup'}
             className={cn(
-              "flex-1 py-2.5 text-sm font-bold rounded-lg transition-all duration-200",
-              mode === 'signup' 
-                ? "bg-white dark:bg-slate-600 text-on-surface shadow-sm" 
-                : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              'flex-1 py-2.5 text-sm font-bold rounded-lg transition-all duration-200',
+              mode === 'signup'
+                ? 'bg-white dark:bg-slate-600 text-on-surface shadow-sm'
+                : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200',
             )}
           >
             Sign Up
@@ -140,9 +143,19 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
           >
             {/* Email */}
             <div>
-              <label htmlFor="auth-email" className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">Email</label>
+              <label
+                htmlFor="auth-email"
+                className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block"
+              >
+                Email
+              </label>
               <div className="relative">
-                <span aria-hidden="true" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">mail</span>
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"
+                >
+                  mail
+                </span>
                 <input
                   id="auth-email"
                   type="email"
@@ -163,13 +176,23 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
               >
-                <label htmlFor="auth-phone" className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">Phone Number</label>
+                <label
+                  htmlFor="auth-phone"
+                  className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block"
+                >
+                  Phone Number
+                </label>
                 <div className="relative">
-                  <span aria-hidden="true" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">phone</span>
+                  <span
+                    aria-hidden="true"
+                    className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"
+                  >
+                    phone
+                  </span>
                   <input
                     id="auth-phone"
-                  type="tel"
-                  autoComplete="tel"
+                    type="tel"
+                    autoComplete="tel"
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
                     placeholder="+91 98765 43210"
@@ -181,9 +204,19 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
 
             {/* Password */}
             <div>
-              <label htmlFor="auth-password" className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">Password</label>
+              <label
+                htmlFor="auth-password"
+                className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block"
+              >
+                Password
+              </label>
               <div className="relative">
-                <span aria-hidden="true" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">lock</span>
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"
+                >
+                  lock
+                </span>
                 <input
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
@@ -206,7 +239,11 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
                   </span>
                 </button>
               </div>
-              {mode === 'signup' && <p id="auth-password-hint" className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">At least 8 characters</p>}
+              {mode === 'signup' && (
+                <p id="auth-password-hint" className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                  At least 8 characters
+                </p>
+              )}
             </div>
 
             {/* Age — only for signup */}
@@ -216,13 +253,23 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
               >
-                <label htmlFor="auth-age" className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">Age</label>
+                <label
+                  htmlFor="auth-age"
+                  className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block"
+                >
+                  Age
+                </label>
                 <div className="relative">
-                  <span aria-hidden="true" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">cake</span>
+                  <span
+                    aria-hidden="true"
+                    className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"
+                  >
+                    cake
+                  </span>
                   <input
                     id="auth-age"
-                  type="number"
-                  autoComplete="off"
+                    type="number"
+                    autoComplete="off"
                     value={age}
                     onChange={e => setAge(e.target.value)}
                     placeholder="25"
@@ -246,7 +293,9 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
               exit={{ opacity: 0, y: -8 }}
               className="text-red-500 dark:text-red-300 text-xs font-medium bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/60 rounded-lg px-3 py-2 flex items-center gap-2"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-sm">error</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-sm">
+                error
+              </span>
               {error}
             </motion.p>
           )}
@@ -267,9 +316,27 @@ export function AuthModal({ isOpen, onClose, onAuth }: AuthModalProps) {
         {/* Footer text */}
         <p className="text-center text-xs text-slate-400 pt-2">
           {mode === 'signin' ? (
-            <>Don't have an account? <button type="button" onClick={() => switchMode('signup')} className="text-primary font-bold hover:underline">Sign up</button></>
+            <>
+              Don't have an account?{' '}
+              <button
+                type="button"
+                onClick={() => switchMode('signup')}
+                className="text-primary font-bold hover:underline"
+              >
+                Sign up
+              </button>
+            </>
           ) : (
-            <>Already have an account? <button type="button" onClick={() => switchMode('signin')} className="text-primary font-bold hover:underline">Sign in</button></>
+            <>
+              Already have an account?{' '}
+              <button
+                type="button"
+                onClick={() => switchMode('signin')}
+                className="text-primary font-bold hover:underline"
+              >
+                Sign in
+              </button>
+            </>
           )}
         </p>
       </form>

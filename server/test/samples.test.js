@@ -22,7 +22,8 @@ const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/gemini/${nam
 const typeOf = file => (file.endsWith('.jpg') ? 'image/jpeg' : 'application/pdf');
 
 const signup = await fetch(base + '/auth/signup', {
-  method: 'POST', headers: { 'content-type': 'application/json' },
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ email: `samples${Date.now()}@example.com`, password: 'secret12', phone: '1', age: 20 }),
 });
 const auth = { authorization: `Bearer ${(await signup.json()).token}` };
@@ -39,7 +40,11 @@ for (const s of samples) {
   const fake = fakeGemini([{ json: answer }]);
   setGeminiClient(fake);
   const fd = new FormData();
-  fd.append('files', new Blob([readFileSync(new URL(`../../samples/${s.file}`, import.meta.url))], { type: typeOf(s.file) }), s.file);
+  fd.append(
+    'files',
+    new Blob([readFileSync(new URL(`../../samples/${s.file}`, import.meta.url))], { type: typeOf(s.file) }),
+    s.file,
+  );
   if (QUALITY[s.file[0]]) fd.append('quality', JSON.stringify([QUALITY[s.file[0]]]));
   const r = await fetch(base + '/extract', { method: 'POST', body: fd, headers: auth });
   results[s.file[0]] = { status: r.status, doc: (await r.json()).documents[0], calls: fake.calls };
@@ -49,7 +54,19 @@ const doc = k => results[k].doc;
 const issue = (k, re) => doc(k).issues.find(i => re.test(i.message));
 
 test('every sample is extracted with a type, a summary and sourced fields', () => {
-  const expected = { a: 'invoice', b: 'invoice', c: 'certificate', d: 'marksheet', e: 'application_form', f: 'identity_document', g: 'institutional_record', h: 'report', i: 'identity_document', j: 'invoice', k: 'application_form' };
+  const expected = {
+    a: 'invoice',
+    b: 'invoice',
+    c: 'certificate',
+    d: 'marksheet',
+    e: 'application_form',
+    f: 'identity_document',
+    g: 'institutional_record',
+    h: 'report',
+    i: 'identity_document',
+    j: 'invoice',
+    k: 'application_form',
+  };
   for (const [k, type] of Object.entries(expected)) {
     assert.equal(results[k].status, 200, k);
     assert.equal(doc(k).docType, type, k);
@@ -74,12 +91,28 @@ test('the benchmark ground truth covers every sample and agrees with the canned 
     const d = doc(s.file[0]);
     assert.equal(d.docType, t.docType, s.file);
     assert.equal(d.docSubtype, t.docSubtype, s.file);
-    for (const key of Object.keys(t.fields)) assert.ok(d.fields.some(f => f.key === key && f.value != null), `${s.file} ${key}`);
+    for (const key of Object.keys(t.fields))
+      assert.ok(
+        d.fields.some(f => f.key === key && f.value != null),
+        `${s.file} ${key}`,
+      );
   }
 });
 
 test('subtypes and categories of the samples', () => {
-  const expected = { a: 'tax_invoice', b: 'tax_invoice', c: 'completion', d: 'board', e: 'admission', f: 'student_id', g: 'notice', h: 'inspection', i: 'student_id', j: 'tax_invoice', k: 'admission' };
+  const expected = {
+    a: 'tax_invoice',
+    b: 'tax_invoice',
+    c: 'completion',
+    d: 'board',
+    e: 'admission',
+    f: 'student_id',
+    g: 'notice',
+    h: 'inspection',
+    i: 'student_id',
+    j: 'tax_invoice',
+    k: 'admission',
+  };
   for (const [k, sub] of Object.entries(expected)) assert.equal(doc(k).docSubtype, sub, k);
   assert.equal(doc('d').docCategory, 'Academic');
   assert.equal(doc('f').docCategory, 'Identity');
@@ -88,13 +121,19 @@ test('subtypes and categories of the samples', () => {
 test('image quality: the blurry, dark photo is flagged and its OCR values capped at 75 %', () => {
   const quality = d => d.issues.filter(i => i.type === 'quality').map(i => `${i.severity}:${i.rule}`);
   assert.deepEqual(quality(doc('k')), ['warning:image.blurry', 'warning:image.dark']);
-  assert.match(doc('k').issues.find(i => i.rule === 'image.blurry').message, /blurry \(sharpness 11, should be at least 25\)/);
+  assert.match(
+    doc('k').issues.find(i => i.rule === 'image.blurry').message,
+    /blurry \(sharpness 11, should be at least 25\)/,
+  );
   assert.deepEqual(quality(doc('e')), [], 'the clean scan of the same form');
   for (const f of doc('k').fields.filter(f => f.value != null)) {
     assert.ok(f.confidence <= 0.75, `${f.key} ${f.confidence}`);
   }
   assert.ok(doc('k').fields.some(f => f.confidenceDetail?.capped?.includes('image_quality')));
-  assert.ok(doc('k').overallConfidence < doc('e').overallConfidence - 0.1, `${doc('k').overallConfidence} vs ${doc('e').overallConfidence}`);
+  assert.ok(
+    doc('k').overallConfidence < doc('e').overallConfidence - 0.1,
+    `${doc('k').overallConfidence} vs ${doc('e').overallConfidence}`,
+  );
 });
 
 test('digital PDFs use the text layer; scans, photos and the garbled Hindi PDF use OCR', () => {
@@ -131,18 +170,24 @@ test('planted problems are flagged with the right severity', () => {
   assert.equal(issue('d', /Subject marks add up to 408, but the total shown is 418/)?.severity, 'error');
   assert.ok(!issue('d', /Percentage/), '83.60% is consistent with the printed 418/500');
 
-  for (const k of ['a', 'e', 'f', 'g', 'h', 'i', 'j']) assert.equal(doc(k).issueCounts.error, 0, `${k}: ${JSON.stringify(doc(k).issues)}`);
+  for (const k of ['a', 'e', 'f', 'g', 'h', 'i', 'j'])
+    assert.equal(doc(k).issueCounts.error, 0, `${k}: ${JSON.stringify(doc(k).issues)}`);
 });
 
 test('OCR values are capped at 0.90 and the Hindi notice verifies against the transcription', () => {
-  for (const k of ['e', 'f']) assert.ok(doc(k).fields.every(f => f.confidence <= 0.9), k);
+  for (const k of ['e', 'f'])
+    assert.ok(
+      doc(k).fields.every(f => f.confidence <= 0.9),
+      k,
+    );
   const subject = doc('g').fields.find(f => f.key === 'title_or_subject');
   assert.equal(subject.confidenceDetail.quoteFound, true);
   assert.ok(subject.confidence > 0.5);
 });
 
 test('search finds Hindi and English text across the samples, with filters', async () => {
-  const search = async params => (await (await fetch(`${base}/search?${new URLSearchParams(params)}`, { headers: auth })).json()).results;
+  const search = async params =>
+    (await (await fetch(`${base}/search?${new URLSearchParams(params)}`, { headers: auth })).json()).results;
   let hits = await search({ q: 'परीक्षा' });
   assert.equal(hits[0].docType, 'institutional_record');
   hits = await search({ q: 'GSTIN' });
@@ -169,22 +214,35 @@ test('redacted view and exports of the samples carry no personal data', async ()
     assert.equal(view.redacted, true);
     assert.match(res.headers.get('content-disposition'), /-redacted\.csv"/);
     for (const secret of list) {
-      for (const [what, text] of [['view', JSON.stringify(view)], ['json', json], ['csv', csv]]) assert.ok(!text.includes(secret), `${k} ${what}: ${secret}`);
+      for (const [what, text] of [
+        ['view', JSON.stringify(view)],
+        ['json', json],
+        ['csv', csv],
+      ])
+        assert.ok(!text.includes(secret), `${k} ${what}: ${secret}`);
     }
   }
   // Cross-document issues and the entity graph name the people of other documents too.
   for (const path of ['/crosscheck', `/crosscheck?documentId=${doc('i').id}`, '/entity-graph']) {
-    const text = await (await fetch(`${base}${path}${path.includes('?') ? '&' : '?'}redact=1`, { headers: auth })).text();
+    const text = await (
+      await fetch(`${base}${path}${path.includes('?') ? '&' : '?'}redact=1`, { headers: auth })
+    ).text();
     for (const secret of [...secrets.i, 'Varma', '14/02/2006']) assert.ok(!text.includes(secret), `${path}: ${secret}`);
   }
   const masked = await (await fetch(`${base}/crosscheck?redact=1`, { headers: auth })).json();
   assert.equal(masked.issues.length, 3);
-  assert.match(masked.issues.find(i => i.rule === 'cross.dob_mismatch').message, /Date of birth of A\. V\. differs: "XX\/XX\/2006"/);
+  assert.match(
+    masked.issues.find(i => i.rule === 'cross.dob_mismatch').message,
+    /Date of birth of A\. V\. differs: "XX\/XX\/2006"/,
+  );
   // Business data stays; the plain view is unchanged.
   const inv = await (await fetch(`${base}/documents/${doc('a').id}?redact=1`, { headers: auth })).json();
   assert.match(JSON.stringify(inv), /Example Traders Pvt Ltd.*27AAACE1234F1Z6/);
   // E-mail addresses are always masked, even a business one.
-  assert.deepEqual(inv.redaction.fields.map(f => f.key), ['seller_email']);
+  assert.deepEqual(
+    inv.redaction.fields.map(f => f.key),
+    ['seller_email'],
+  );
   const plain = await (await fetch(`${base}/documents/${doc('i').id}`, { headers: auth })).json();
   assert.equal(plain.fields.find(f => f.key === 'holder_name').value, 'Asha Verma');
   assert.equal(plain.redacted, undefined);
@@ -196,12 +254,23 @@ test('Hindi: transliterated values, cross-language search and translation of the
   assert.equal(subject.transliteration, 'varshik pariksha karyakram / Annual Examination Schedule');
   assert.equal(g.fields.find(f => f.key === 'reference_number').transliteration, undefined, 'only Hindi values');
 
-  const found = async q => [...new Set((await (await fetch(`${base}/search?q=${encodeURIComponent(q)}`, { headers: auth })).json()).results.map(r => r.documentId))];
+  const found = async q => [
+    ...new Set(
+      (await (await fetch(`${base}/search?q=${encodeURIComponent(q)}`, { headers: auth })).json()).results.map(
+        r => r.documentId,
+      ),
+    ),
+  ];
   assert.deepEqual(await found('suchna'), [g.id]);
   assert.ok((await found('pradhanacharya')).includes(g.id));
   assert.ok((await found('आशा')).includes(doc('i').id), 'Hindi query, English document');
 
-  const translate = body => fetch(`${base}/documents/${g.id}/translate`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const translate = body =>
+    fetch(`${base}/documents/${g.id}/translate`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
   // Without the AI: transliteration into Latin letters; Hindi needs the AI.
   let r = await (await translate({ to: 'en' })).json();
   assert.equal(r.translation.method, 'transliteration');
@@ -215,8 +284,14 @@ test('Hindi: transliterated values, cross-language search and translation of the
   try {
     r = await (await translate({ to: 'en' })).json();
     assert.equal(r.translation.method, 'ai');
-    assert.match(fake.calls[0].contents[0].parts[0].text, /^TRANSLATION TASK: translate this document content into English/);
-    assert.deepEqual(r.translation.fields.map(f => f.key), ['title_or_subject', 'issuing_institution', 'issued_by_designation']);
+    assert.match(
+      fake.calls[0].contents[0].parts[0].text,
+      /^TRANSLATION TASK: translate this document content into English/,
+    );
+    assert.deepEqual(
+      r.translation.fields.map(f => f.key),
+      ['title_or_subject', 'issuing_institution', 'issued_by_designation'],
+    );
     assert.equal(r.translation.fields[1].original, 'Model Public School (आदर्श पब्लिक स्कूल)');
     assert.match(r.translation.pages[0].text, /annual examination will begin from 15\/03\/2024/);
     r = await (await translate({ to: 'en' })).json();
@@ -227,7 +302,10 @@ test('Hindi: transliterated values, cross-language search and translation of the
   }
   const saved = await (await fetch(`${base}/documents/${g.id}`, { headers: auth })).json();
   assert.equal(saved.translations.en.method, 'ai');
-  assert.deepEqual((await (await fetch(`${base}/documents/${g.id}?redact=1`, { headers: auth })).json()).translations, {});
+  assert.deepEqual(
+    (await (await fetch(`${base}/documents/${g.id}?redact=1`, { headers: auth })).json()).translations,
+    {},
+  );
 });
 
 test('entity graph: people and organisations, their documents and red conflict edges', async () => {
@@ -238,7 +316,10 @@ test('entity graph: people and organisations, their documents and red conflict e
   for (const e of g.edges) assert.ok(ids.has(e.source) && ids.has(e.target), `${e.source} → ${e.target}`);
   // Every node but the workspace has its parent, linked by a "contains" edge.
   for (const n of g.nodes.filter(n => n.parentId)) {
-    assert.ok(g.edges.some(e => e.label === 'contains' && e.source === n.parentId && e.target === n.id), n.id);
+    assert.ok(
+      g.edges.some(e => e.label === 'contains' && e.source === n.parentId && e.target === n.id),
+      n.id,
+    );
   }
   assert.equal(g.stats.documents, Object.keys(results).length);
   // Asha Verma's marksheet and ID card hang under one person.
@@ -252,9 +333,16 @@ test('entity graph: people and organisations, their documents and red conflict e
   assert.match(node(seller).label, /Example Traders/);
   // One red edge per conflict, between the conflicting fields.
   const red = g.edges.filter(e => e.kind === 'mismatch');
-  assert.deepEqual(red.map(e => e.rule).sort(), ['cross.dob_mismatch', 'cross.father_mismatch', 'cross.invoice_conflict']);
+  assert.deepEqual(red.map(e => e.rule).sort(), [
+    'cross.dob_mismatch',
+    'cross.father_mismatch',
+    'cross.invoice_conflict',
+  ]);
   const dob = red.find(e => e.rule === 'cross.dob_mismatch');
-  assert.deepEqual([dob.source, dob.target].sort(), [`field:${doc('d').id}:date_of_birth`, `field:${doc('i').id}:date_of_birth`].sort());
+  assert.deepEqual(
+    [dob.source, dob.target].sort(),
+    [`field:${doc('d').id}:date_of_birth`, `field:${doc('i').id}:date_of_birth`].sort(),
+  );
   assert.equal(node(dob.source).severity, 'error');
   assert.equal(g.stats.mismatches, 3);
 });
@@ -262,7 +350,11 @@ test('entity graph: people and organisations, their documents and red conflict e
 test('cross-document checks find exactly the planted conflicts between samples', async () => {
   const r = await (await fetch(`${base}/crosscheck`, { headers: auth })).json();
   const got = r.issues.map(i => `${i.severity}:${i.rule}`).sort();
-  assert.deepEqual(got, ['error:cross.dob_mismatch', 'error:cross.invoice_conflict', 'warning:cross.father_mismatch'], JSON.stringify(r.issues, null, 1));
+  assert.deepEqual(
+    got,
+    ['error:cross.dob_mismatch', 'error:cross.invoice_conflict', 'warning:cross.father_mismatch'],
+    JSON.stringify(r.issues, null, 1),
+  );
   const dob = r.issues.find(i => i.rule === 'cross.dob_mismatch');
   assert.deepEqual(dob.refs.map(x => x.documentId).sort(), [doc('d').id, doc('i').id].sort());
   assert.match(dob.message, /Roll no\. 2401587/);

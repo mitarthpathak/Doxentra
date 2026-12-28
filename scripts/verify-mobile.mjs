@@ -24,7 +24,11 @@ mkdirSync(out, { recursive: true });
 const samples = JSON.parse(readFileSync(path.join(root, 'samples/manifest.json'), 'utf8'));
 const sample = letter => {
   const name = samples.find(m => m.file.startsWith(`${letter}-`)).file;
-  return { name, mimeType: /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'application/pdf', buffer: readFileSync(path.join(root, 'samples', name)) };
+  return {
+    name,
+    mimeType: /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'application/pdf',
+    buffer: readFileSync(path.join(root, 'samples', name)),
+  };
 };
 
 const chromium = await loadChromium();
@@ -87,7 +91,15 @@ function layoutSnapshot() {
     const r = el.getBoundingClientRect();
     if (!r.width && !r.height) continue;
     const cls = typeof el.className === 'string' ? el.className : el.getAttribute('class') || '';
-    rows.push([i, el.tagName.toLowerCase(), cls.slice(0, 80), Math.round(r.x), Math.round(r.y + window.scrollY), Math.round(r.width), Math.round(r.height)]);
+    rows.push([
+      i,
+      el.tagName.toLowerCase(),
+      cls.slice(0, 80),
+      Math.round(r.x),
+      Math.round(r.y + window.scrollY),
+      Math.round(r.width),
+      Math.round(r.height),
+    ]);
   }
   return rows;
 }
@@ -99,10 +111,13 @@ async function capture(page, name) {
     await page.waitForTimeout(1200);
     const audit = await page.evaluate(auditOverflow);
     report.push({ state: name, width, ...audit });
-    const flagged = audit.overflow.length ? `  OVERFLOW ${audit.overflow.length}: ${audit.overflow.map(o => `${o.tag}${o.testid ? `[${o.testid}]` : ''} "${o.text.slice(0, 40)}" ${o.left}..${o.right}`).join(' | ')}` : '';
+    const flagged = audit.overflow.length
+      ? `  OVERFLOW ${audit.overflow.length}: ${audit.overflow.map(o => `${o.tag}${o.testid ? `[${o.testid}]` : ''} "${o.text.slice(0, 40)}" ${o.left}..${o.right}`).join(' | ')}`
+      : '';
     console.log(`${name.padEnd(22)} ${String(width).padStart(4)}px${flagged}`);
     await page.screenshot({ path: `${out}/${name}-${width}.png`, fullPage: true });
-    if (withLayout) writeFileSync(`${out}/layout-${name}-${width}.json`, JSON.stringify(await page.evaluate(layoutSnapshot)));
+    if (withLayout)
+      writeFileSync(`${out}/layout-${name}-${width}.json`, JSON.stringify(await page.evaluate(layoutSnapshot)));
   }
   await page.setViewportSize(DESKTOP);
   await page.waitForTimeout(400);
@@ -125,7 +140,13 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
   await capture(page, 'auth-modal');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
-  for (const [label, name] of [['Upload', 'upload-empty'], ['Extract', 'extract-empty'], ['Graph', 'graph-empty'], ['Details', 'details-empty'], ['Search', 'search-guest']]) {
+  for (const [label, name] of [
+    ['Upload', 'upload-empty'],
+    ['Extract', 'extract-empty'],
+    ['Graph', 'graph-empty'],
+    ['Details', 'details-empty'],
+    ['Search', 'search-guest'],
+  ]) {
     step = name;
     await nav(page, label);
     await capture(page, name);
@@ -140,7 +161,9 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
   const page = await context.newPage();
   const problems = watchPage(page, () => `(${step})`);
   await page.goto(WEB);
-  const signup = await page.request.post(`${WEB}/api/auth/signup`, { data: { email: `mobile${Date.now()}@example.com`, password: 'secret12', phone: '9876543210', age: 21 } });
+  const signup = await page.request.post(`${WEB}/api/auth/signup`, {
+    data: { email: `mobile${Date.now()}@example.com`, password: 'secret12', phone: '9876543210', age: 21 },
+  });
   await page.evaluate(t => localStorage.setItem('doxentra_token', t), (await signup.json()).token);
   await page.reload();
   await page.waitForTimeout(1500);
@@ -172,13 +195,22 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
 
   step = 'document-masked';
   await page.getByTestId('mask-toggle').click();
-  await page.getByTestId('mask-banner').waitFor({ timeout: 10_000 }).catch(() => {});
+  await page
+    .getByTestId('mask-banner')
+    .waitFor({ timeout: 10_000 })
+    .catch(() => {});
   await capture(page, 'document-masked');
   await page.getByTestId('mask-toggle').click();
-  await page.getByTestId('mask-banner').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
+  await page
+    .getByTestId('mask-banner')
+    .waitFor({ state: 'detached', timeout: 10_000 })
+    .catch(() => {});
 
   step = 'document-translation';
-  await page.locator('[data-testid="document-screen"] button[aria-pressed]', { hasText: /g-notice/i }).first().click();
+  await page
+    .locator('[data-testid="document-screen"] button[aria-pressed]', { hasText: /g-notice/i })
+    .first()
+    .click();
   await page.getByTestId('translate').click();
   await page.getByTestId('translation-panel').waitFor({ timeout: 20_000 });
   await capture(page, 'document-translation');
@@ -189,7 +221,10 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
 
   step = 'graph-concepts';
   await nav(page, 'Extract');
-  await page.locator('[data-testid="document-screen"] button[aria-pressed]', { hasText: /a-invoice/i }).first().click();
+  await page
+    .locator('[data-testid="document-screen"] button[aria-pressed]', { hasText: /a-invoice/i })
+    .first()
+    .click();
   await page.getByRole('button', { name: /Concept Map/ }).click();
   await page.getByTestId('graph-canvas').waitFor({ timeout: 60_000 });
   await page.waitForTimeout(2500);
@@ -197,17 +232,34 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
 
   step = 'graph-node';
   await page.getByTestId('graph-node').first().click({ force: true });
-  await page.getByRole('dialog').waitFor({ timeout: 5000 }).catch(() => {});
+  await page
+    .getByRole('dialog')
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
   await capture(page, 'graph-node');
   await page.keyboard.press('Escape');
   // Escape may close it with an exit animation; only click Close when it stays open.
-  await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
-  if (await page.getByRole('dialog').count()) await page.getByRole('dialog').locator('button', { hasText: /Close$/ }).first().click();
-  await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await page
+    .getByRole('dialog')
+    .waitFor({ state: 'detached', timeout: 3000 })
+    .catch(() => {});
+  if (await page.getByRole('dialog').count())
+    await page
+      .getByRole('dialog')
+      .locator('button', { hasText: /Close$/ })
+      .first()
+      .click();
+  await page
+    .getByRole('dialog')
+    .waitFor({ state: 'detached', timeout: 5000 })
+    .catch(() => {});
 
   step = 'details';
   await nav(page, 'Details');
-  await page.locator('#knowledge-check').waitFor({ timeout: 10_000 }).catch(() => {});
+  await page
+    .locator('#knowledge-check')
+    .waitFor({ timeout: 10_000 })
+    .catch(() => {});
   await capture(page, 'details');
 
   step = 'graph-entities';
@@ -235,7 +287,11 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
   await page.getByTestId('ask-input').fill('What is the invoice total?');
   await page.getByTestId('ask-send').click();
   await page.getByTestId('ask-turn').first().waitFor({ timeout: 30_000 });
-  await page.getByTestId('ask-answer').first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await page
+    .getByTestId('ask-answer')
+    .first()
+    .waitFor({ timeout: 30_000 })
+    .catch(() => {});
   await capture(page, 'search-ask');
 
   report.push({ state: 'signed-in', problems });
@@ -245,7 +301,9 @@ const nav = (page, label) => page.locator('header nav button', { hasText: new Re
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 const bad = report.filter(r => r.overflow?.length);
 const problems = report.flatMap(r => r.problems || []);
-console.log(`\n${bad.length} state/width pairs with content outside the viewport; ${problems.length} console or network problems.`);
+console.log(
+  `\n${bad.length} state/width pairs with content outside the viewport; ${problems.length} console or network problems.`,
+);
 for (const p of problems) console.log(p);
 await browser.close();
 process.exitCode = bad.length || problems.length ? 1 : 0;

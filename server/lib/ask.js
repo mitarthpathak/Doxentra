@@ -25,12 +25,14 @@ const MAX_HISTORY_TURNS = 6;
 const MAX_QUOTE = 200;
 
 // Question words that say nothing about the content (English and Hindi).
-const STOPWORDS = new Set((
-  'a an the is are was were be been of to in on for from by with at as and or not no do does did what which who whom whose when where why how ' +
-  'this that these those it its my me i you your our there their please tell show give list find any all some much many document documents doc ' +
-  'file files about can could would should will shall has have had me us than then into also only just ' +
-  'क्या का की के है हैं में से को और पर यह वह कौन कब कहाँ कहां कैसे कितना कितनी कितने था थी थे हो किस किसने'
-).split(' '));
+const STOPWORDS = new Set(
+  (
+    'a an the is are was were be been of to in on for from by with at as and or not no do does did what which who whom whose when where why how ' +
+    'this that these those it its my me i you your our there their please tell show give list find any all some much many document documents doc ' +
+    'file files about can could would should will shall has have had me us than then into also only just ' +
+    'क्या का की के है हैं में से को और पर यह वह कौन कब कहाँ कहां कैसे कितना कितनी कितने था थी थे हो किस किसने'
+  ).split(' '),
+);
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** Shorten at a word boundary with an ellipsis. */
@@ -65,22 +67,39 @@ const docTitle = doc => doc.extraction?.title || doc.filename || 'Document';
 /** Everything a question can be answered from, for one stored document. */
 export function passagesOf(doc) {
   const x = doc.extraction || {};
-  const base = { documentId: String(doc._id), title: docTitle(doc), filename: doc.filename, docTypeLabel: x.docTypeLabel || 'Document' };
+  const base = {
+    documentId: String(doc._id),
+    title: docTitle(doc),
+    filename: doc.filename,
+    docTypeLabel: x.docTypeLabel || 'Document',
+  };
   const out = [];
   out.push({
-    ...base, kind: 'profile', page: null,
+    ...base,
+    kind: 'profile',
+    page: null,
     text: `${base.title}: a ${x.docTypeLabel || 'document'} (file ${doc.filename}${x.pageCount ? `, ${x.pageCount} page${x.pageCount === 1 ? '' : 's'}` : ''}). ${x.summary || ''}`.trim(),
   });
   for (const f of x.fields || []) {
     if (f.value == null) continue;
     const value = Array.isArray(f.normalizedValue) ? f.normalizedValue.join('; ') : f.value;
     out.push({
-      ...base, kind: 'field', fieldKey: f.key, page: f.page ?? null, confidence: f.confidence,
+      ...base,
+      kind: 'field',
+      fieldKey: f.key,
+      page: f.page ?? null,
+      confidence: f.confidence,
       text: `${f.label}: ${value}${f.sourceQuote ? ` (written as "${f.sourceQuote}")` : ''}`,
     });
   }
   for (const i of x.issues || []) {
-    out.push({ ...base, kind: 'issue', page: null, fieldKey: i.fieldKeys?.[0], text: `Validation ${i.severity}: ${i.message}` });
+    out.push({
+      ...base,
+      kind: 'issue',
+      page: null,
+      fieldKey: i.fieldKeys?.[0],
+      text: `Validation ${i.severity}: ${i.message}`,
+    });
   }
   (x.rawTextByPage || []).forEach((t, p) => {
     for (const chunk of chunkText(t)) out.push({ ...base, kind: 'text', page: p + 1, text: chunk });
@@ -88,7 +107,8 @@ export function passagesOf(doc) {
   return out;
 }
 
-const questionTokens = q => [...new Set(tokenize(q))].filter(t => !STOPWORDS.has(t) && (t.length > 1 || /\d/.test(t))).slice(0, 16);
+const questionTokens = q =>
+  [...new Set(tokenize(q))].filter(t => !STOPWORDS.has(t) && (t.length > 1 || /\d/.test(t))).slice(0, 16);
 
 /**
  * Rank passages for a question: for each question word the best match in the
@@ -101,7 +121,9 @@ export function rankPassages(question, passages) {
   const tokenized = passages.map(p => [...new Set(tokenize(p.text))]);
   const df = new Map(qTokens.map(q => [q, tokenized.filter(words => words.some(w => tokenMatch(q, w) > 0)).length]));
   const n = passages.length;
-  const phrase = tokenize(question).filter(t => !STOPWORDS.has(t)).join(' ');
+  const phrase = tokenize(question)
+    .filter(t => !STOPWORDS.has(t))
+    .join(' ');
   const scored = passages.map((p, i) => {
     let score = 0;
     let matched = 0;
@@ -146,16 +168,25 @@ export function selectSources(question, docs) {
     picked.push(p);
   }
   // Profiles of the scoped documents (most relevant first) give general context.
-  const profileDocs = docs.length <= 4 ? docs : [...new Set(picked.map(p => p.documentId))].map(id => docs.find(d => String(d._id) === id)).filter(Boolean);
+  const profileDocs =
+    docs.length <= 4
+      ? docs
+      : [...new Set(picked.map(p => p.documentId))].map(id => docs.find(d => String(d._id) === id)).filter(Boolean);
   for (const d of profileDocs.slice(0, 6)) {
     const profile = passages.find(p => p.documentId === String(d._id) && p.kind === 'profile');
     if (profile && !picked.includes(profile)) picked.push({ ...profile, score: profile.score || 0 });
   }
   if (!ranked.length && docs.length === 1) {
     // Nothing matched word for word: give the model the document's fields and first page.
-    for (const p of passages.filter(x => x.kind === 'field' || (x.kind === 'text' && x.page === 1)).slice(0, MAX_SOURCES - picked.length)) picked.push({ ...p, score: 0 });
+    for (const p of passages
+      .filter(x => x.kind === 'field' || (x.kind === 'text' && x.page === 1))
+      .slice(0, MAX_SOURCES - picked.length))
+      picked.push({ ...p, score: 0 });
   }
-  return { sources: picked.slice(0, MAX_SOURCES + 2).map((p, i) => ({ ...p, id: `S${i + 1}` })), bestScore: ranked[0]?.score || 0 };
+  return {
+    sources: picked.slice(0, MAX_SOURCES + 2).map((p, i) => ({ ...p, id: `S${i + 1}` })),
+    bestScore: ranked[0]?.score || 0,
+  };
 }
 
 const ANSWER_SCHEMA = {
@@ -186,8 +217,20 @@ const INSTRUCTIONS = `You answer questions about the user's own uploaded documen
 - Sources marked "Validation" are automatic consistency checks on the document; you may use them to explain problems.`;
 
 function sourceBlock(s) {
-  const where = [`document "${s.title}"`, s.docTypeLabel, s.page ? `page ${s.page}` : null, s.kind === 'field' ? 'extracted field' : s.kind === 'issue' ? 'validation check' : s.kind === 'profile' ? 'document summary' : 'page text']
-    .filter(Boolean).join(', ');
+  const where = [
+    `document "${s.title}"`,
+    s.docTypeLabel,
+    s.page ? `page ${s.page}` : null,
+    s.kind === 'field'
+      ? 'extracted field'
+      : s.kind === 'issue'
+        ? 'validation check'
+        : s.kind === 'profile'
+          ? 'document summary'
+          : 'page text',
+  ]
+    .filter(Boolean)
+    .join(', ');
   return `[${s.id}] (${where})\n${s.text}`;
 }
 
@@ -212,19 +255,28 @@ export function shapeAnswer(raw, sources) {
   const byId = new Map(sources.map(s => [s.id.toUpperCase(), s]));
   const quotes = new Map();
   for (const c of Array.isArray(raw?.citations) ? raw.citations : []) {
-    const id = str(c?.source, 10).toUpperCase().replace(/[^S0-9]/g, '');
+    const id = str(c?.source, 10)
+      .toUpperCase()
+      .replace(/[^S0-9]/g, '');
     if (byId.has(id) && !quotes.has(id)) quotes.set(id, str(c?.quote, MAX_QUOTE * 2));
   }
   let answer = str(raw?.answer, 4000);
   const order = [];
   // [S3], [S3, S5], [S3][S5] → [1], [1, 2], [1][2]
-  answer = answer.replace(/\[((?:\s*S\d+\s*,?)+)\]/gi, (_, list) => {
-    const nums = list.split(',').map(x => x.trim().toUpperCase()).filter(id => byId.has(id)).map(id => {
-      if (!order.includes(id)) order.push(id);
-      return order.indexOf(id) + 1;
-    });
-    return nums.length ? `[${nums.join(', ')}]` : '';
-  }).replace(/\s+([.,;:])/g, '$1').trim();
+  answer = answer
+    .replace(/\[((?:\s*S\d+\s*,?)+)\]/gi, (_, list) => {
+      const nums = list
+        .split(',')
+        .map(x => x.trim().toUpperCase())
+        .filter(id => byId.has(id))
+        .map(id => {
+          if (!order.includes(id)) order.push(id);
+          return order.indexOf(id) + 1;
+        });
+      return nums.length ? `[${nums.join(', ')}]` : '';
+    })
+    .replace(/\s+([.,;:])/g, '$1')
+    .trim();
   // Sources cited only in the citations list still count.
   for (const id of quotes.keys()) if (!order.includes(id)) order.push(id);
   const citations = order.map((id, i) => {
@@ -248,13 +300,19 @@ export function shapeAnswer(raw, sources) {
     answer: answer || 'I could not find an answer in your documents.',
     answerable: raw?.answerable !== false && citations.length > 0,
     citations,
-    followUps: (Array.isArray(raw?.followUps) ? raw.followUps : []).map(q => str(q, 160)).filter(Boolean).slice(0, 3),
+    followUps: (Array.isArray(raw?.followUps) ? raw.followUps : [])
+      .map(q => str(q, 160))
+      .filter(Boolean)
+      .slice(0, 3),
   };
 }
 
 /** Sentences of a passage that contain question words (for the extractive answer). */
 function bestSentence(text, qTokens) {
-  const sentences = String(text).split(/(?<=[.!?।])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+  const sentences = String(text)
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map(s => s.trim())
+    .filter(Boolean);
   let best = sentences[0] || text;
   let bestScore = -1;
   for (const s of sentences) {
@@ -273,17 +331,36 @@ export function extractiveAnswer(question, sources) {
   const qTokens = questionTokens(question);
   const top = sources.filter(s => s.score > 0).slice(0, 3);
   if (!top.length) {
-    return { answer: 'I could not find anything about that in your documents. Try other words, or search for a specific value.', answerable: false, citations: [], followUps: [] };
+    return {
+      answer:
+        'I could not find anything about that in your documents. Try other words, or search for a specific value.',
+      answerable: false,
+      citations: [],
+      followUps: [],
+    };
   }
   const citations = top.map((s, i) => {
     const quote = s.kind === 'field' ? s.text.replace(/ \(written as .*\)$/, '') : bestSentence(s.text, qTokens);
     return {
-      n: i + 1, documentId: s.documentId, title: s.title, filename: s.filename, docTypeLabel: s.docTypeLabel, kind: s.kind,
-      page: s.page ?? null, ...(s.fieldKey ? { fieldKey: s.fieldKey } : {}), quote, verified: s.kind !== 'profile',
+      n: i + 1,
+      documentId: s.documentId,
+      title: s.title,
+      filename: s.filename,
+      docTypeLabel: s.docTypeLabel,
+      kind: s.kind,
+      page: s.page ?? null,
+      ...(s.fieldKey ? { fieldKey: s.fieldKey } : {}),
+      quote,
+      verified: s.kind !== 'profile',
     };
   });
   const lines = citations.map(c => `• ${c.quote} — ${c.title}${c.page ? `, page ${c.page}` : ''} [${c.n}]`);
-  return { answer: `These passages from your documents match the question best:\n${lines.join('\n')}`, answerable: true, citations, followUps: [] };
+  return {
+    answer: `These passages from your documents match the question best:\n${lines.join('\n')}`,
+    answerable: true,
+    citations,
+    followUps: [],
+  };
 }
 
 /**
@@ -293,19 +370,31 @@ export function extractiveAnswer(question, sources) {
 export async function askDocuments(question, docs, { history = [], deadline } = {}) {
   const { sources, bestScore } = selectSources(question, docs);
   if (!sources.length) {
-    return { answer: 'There are no documents to answer from yet. Upload a document first.', answerable: false, citations: [], followUps: [], mode: 'none', sourcesConsidered: 0 };
+    return {
+      answer: 'There are no documents to answer from yet. Upload a document first.',
+      answerable: false,
+      citations: [],
+      followUps: [],
+      mode: 'none',
+      sourcesConsidered: 0,
+    };
   }
-  const turns = (Array.isArray(history) ? history : []).slice(-MAX_HISTORY_TURNS)
-    .map(t => `${t?.role === 'assistant' ? 'Assistant' : 'User'}: ${str(t?.content, 600)}`).join('\n');
+  const turns = (Array.isArray(history) ? history : [])
+    .slice(-MAX_HISTORY_TURNS)
+    .map(t => `${t?.role === 'assistant' ? 'Assistant' : 'User'}: ${str(t?.content, 600)}`)
+    .join('\n');
   const parts = [
     { text: INSTRUCTIONS },
     { text: `SOURCES:\n${sources.map(sourceBlock).join('\n\n')}` },
     { text: `${turns ? `CONVERSATION SO FAR:\n${turns}\n\n` : ''}QUESTION: ${str(question, 1000)}` },
   ];
-  if (isPrivacyMode()) return {
-    ...extractiveAnswer(question, sources), mode: 'extractive', sourcesConsidered: sources.length,
-    notice: 'High-Privacy Mode: these are matching passages from the document, found locally without cloud AI.',
-  };
+  if (isPrivacyMode())
+    return {
+      ...extractiveAnswer(question, sources),
+      mode: 'extractive',
+      sourcesConsidered: sources.length,
+      notice: 'High-Privacy Mode: these are matching passages from the document, found locally without cloud AI.',
+    };
   try {
     const result = await generateStructured({
       parts,
@@ -326,9 +415,10 @@ export async function askDocuments(question, docs, { history = [], deadline } = 
     return {
       ...extractiveAnswer(question, sources),
       mode: 'extractive',
-      notice: err.code === 'NO_API_KEY'
-        ? 'AI is not configured on the server, so these are the best matching passages instead of a written answer.'
-        : 'The AI service is busy right now, so these are the best matching passages instead of a written answer.',
+      notice:
+        err.code === 'NO_API_KEY'
+          ? 'AI is not configured on the server, so these are the best matching passages instead of a written answer.'
+          : 'The AI service is busy right now, so these are the best matching passages instead of a written answer.',
       sourcesConsidered: sources.length,
       bestScore,
     };

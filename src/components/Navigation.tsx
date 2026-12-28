@@ -19,7 +19,15 @@ interface TopAppBarProps {
 /** Insights is a view of the library, which the menu calls History. */
 const isActive = (current: Screen, key: Screen) => current === key || (key === 'history' && current === 'insights');
 
-export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSearchClick, currentScreen, onScreenChange }: TopAppBarProps) {
+export function TopAppBar({
+  user,
+  onSignInClick,
+  onSignOut,
+  onAccountClick,
+  onSearchClick,
+  currentScreen,
+  onScreenChange,
+}: TopAppBarProps) {
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { theme, toggleTheme } = useTheme();
@@ -72,10 +80,10 @@ export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSe
               onClick={() => onScreenChange(link.key)}
               aria-current={isActive(currentScreen, link.key) ? 'page' : undefined}
               className={cn(
-                "py-2 lg:py-0 transition-colors",
-                isActive(currentScreen, link.key) 
-                  ? "text-primary font-bold hover:text-cyan-700" 
-                  : "text-slate-500 dark:text-slate-400 hover:text-primary"
+                'py-2 lg:py-0 transition-colors',
+                isActive(currentScreen, link.key)
+                  ? 'text-primary font-bold hover:text-cyan-700'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-primary',
               )}
             >
               {link.label}
@@ -90,7 +98,9 @@ export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSe
           title="Find anything (Ctrl K)"
           className="hidden sm:flex lg:hidden xl:flex items-center justify-center w-9 h-9 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-xl">manage_search</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-xl">
+            manage_search
+          </span>
         </button>
 
         <ProcessingModeToggle compact />
@@ -102,9 +112,7 @@ export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSe
           title={theme === 'light' ? 'Dark mode' : 'Light mode'}
           className="flex items-center justify-center w-9 h-9 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
-          <span className="material-symbols-outlined text-xl">
-            {theme === 'light' ? 'dark_mode' : 'light_mode'}
-          </span>
+          <span className="material-symbols-outlined text-xl">{theme === 'light' ? 'dark_mode' : 'light_mode'}</span>
         </button>
 
         {/* Auth Area */}
@@ -144,7 +152,9 @@ export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSe
                         {getInitials(user)}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-on-surface truncate">{user.name || user.email.split('@')[0]}</p>
+                        <p className="text-sm font-bold text-on-surface truncate">
+                          {user.name || user.email.split('@')[0]}
+                        </p>
                         <p className="text-xs text-slate-400 truncate">{user.email}</p>
                       </div>
                     </div>
@@ -169,14 +179,22 @@ export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSe
                   {/* Actions */}
                   <div className="p-2">
                     <button
-                      onClick={() => { setShowDropdown(false); onAccountClick(); }}
+                      onClick={() => {
+                        setShowDropdown(false);
+                        onAccountClick();
+                      }}
                       className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-on-surface hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors font-medium"
                     >
-                      <span aria-hidden="true" className="material-symbols-outlined text-lg">settings</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-lg">
+                        settings
+                      </span>
                       Account and data
                     </button>
                     <button
-                      onClick={() => { setShowDropdown(false); onSignOut(); }}
+                      onClick={() => {
+                        setShowDropdown(false);
+                        onSignOut();
+                      }}
                       className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-red-500 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors font-medium"
                     >
                       <span className="material-symbols-outlined text-lg">logout</span>
@@ -202,36 +220,102 @@ export function TopAppBar({ user, onSignInClick, onSignOut, onAccountClick, onSe
   );
 }
 
-export function BottomNavBar({ currentScreen, onScreenChange }: { currentScreen: Screen; onScreenChange: (screen: Screen) => void }) {
+export function BottomNavBar({
+  currentScreen,
+  onScreenChange,
+}: {
+  currentScreen: Screen;
+  onScreenChange: (screen: Screen) => void;
+}) {
   return (
-    <nav aria-label="Screens" className="fixed bottom-4 md:bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center sm:gap-1 md:gap-2 max-w-[calc(100vw-16px)] bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-[0_4px_24px_rgba(0,0,0,0.1)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.4)] rounded-full px-1.5 min-[360px]:px-2 sm:px-4 py-2 border border-slate-200/60 dark:border-slate-700/60 transition-colors duration-300">
-      <NavItem icon="auto_awesome" label="Home" active={currentScreen === 'hero'} onClick={() => onScreenChange('hero')} />
-      <NavItem icon="upload_file" label="Upload" active={currentScreen === 'upload'} onClick={() => onScreenChange('upload')} />
-      <NavItem icon="plagiarism" label="Extract" active={currentScreen === 'document'} onClick={() => onScreenChange('document')} />
-      <NavItem icon="account_tree" label="Graph" active={currentScreen === 'graph'} onClick={() => onScreenChange('graph')} />
-      <NavItem icon="description" label="Details" active={currentScreen === 'details'} onClick={() => onScreenChange('details')} />
-      <NavItem icon="fact_check" label="Packets" active={currentScreen === 'packets'} onClick={() => onScreenChange('packets')} />
-      <NavItem icon="history" label="History" active={isActive(currentScreen, 'history')} onClick={() => onScreenChange('history')} />
+    <nav
+      aria-label="Screens"
+      className="fixed bottom-4 md:bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center sm:gap-1 md:gap-2 max-w-[calc(100vw-16px)] bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-[0_4px_24px_rgba(0,0,0,0.1)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.4)] rounded-full px-1.5 min-[360px]:px-2 sm:px-4 py-2 border border-slate-200/60 dark:border-slate-700/60 transition-colors duration-300"
+    >
+      <NavItem
+        icon="auto_awesome"
+        label="Home"
+        active={currentScreen === 'hero'}
+        onClick={() => onScreenChange('hero')}
+      />
+      <NavItem
+        icon="upload_file"
+        label="Upload"
+        active={currentScreen === 'upload'}
+        onClick={() => onScreenChange('upload')}
+      />
+      <NavItem
+        icon="plagiarism"
+        label="Extract"
+        active={currentScreen === 'document'}
+        onClick={() => onScreenChange('document')}
+      />
+      <NavItem
+        icon="account_tree"
+        label="Graph"
+        active={currentScreen === 'graph'}
+        onClick={() => onScreenChange('graph')}
+      />
+      <NavItem
+        icon="description"
+        label="Details"
+        active={currentScreen === 'details'}
+        onClick={() => onScreenChange('details')}
+      />
+      <NavItem
+        icon="fact_check"
+        label="Packets"
+        active={currentScreen === 'packets'}
+        onClick={() => onScreenChange('packets')}
+      />
+      <NavItem
+        icon="history"
+        label="History"
+        active={isActive(currentScreen, 'history')}
+        onClick={() => onScreenChange('history')}
+      />
       {/* From lg up, Search is in the header */}
-      <NavItem icon="search" label="Search" active={currentScreen === 'search'} onClick={() => onScreenChange('search')} className="lg:hidden" />
+      <NavItem
+        icon="search"
+        label="Search"
+        active={currentScreen === 'search'}
+        onClick={() => onScreenChange('search')}
+        className="lg:hidden"
+      />
     </nav>
   );
 }
 
-function NavItem({ icon, label, active = false, onClick, className }: { icon: string; label: string; active?: boolean; onClick: () => void; className?: string }) {
+function NavItem({
+  icon,
+  label,
+  active = false,
+  onClick,
+  className,
+}: {
+  icon: string;
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
   return (
     <button
       onClick={onClick}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        "flex flex-col items-center justify-center min-w-0 px-1 sm:px-3 md:px-5 py-2 rounded-full transition-all",
-        active ? "bg-primary/10 text-primary scale-90 shadow-[0_0_12px_rgba(8,145,178,0.15)]" : "text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800",
-        className
+        'flex flex-col items-center justify-center min-w-0 px-1 sm:px-3 md:px-5 py-2 rounded-full transition-all',
+        active
+          ? 'bg-primary/10 text-primary scale-90 shadow-[0_0_12px_rgba(8,145,178,0.15)]'
+          : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800',
+        className,
       )}
     >
       <span className="material-symbols-outlined mb-1">{icon}</span>
-      <span className="text-[8px] min-[360px]:text-[9px] sm:text-[10px] uppercase tracking-normal sm:tracking-widest font-bold">{label}</span>
+      <span className="text-[8px] min-[360px]:text-[9px] sm:text-[10px] uppercase tracking-normal sm:tracking-widest font-bold">
+        {label}
+      </span>
     </button>
   );
 }

@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
   return {
@@ -30,9 +30,9 @@ export default defineConfig(() => {
         '/api': {
           // API_PROXY_TARGET: another local API, e.g. a second one with live Gemini.
           target: process.env.API_PROXY_TARGET || 'http://localhost:3001',
-          changeOrigin: true
-        }
-      }
+          changeOrigin: true,
+        },
+      },
     },
   };
 });

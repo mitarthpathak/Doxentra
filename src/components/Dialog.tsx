@@ -4,7 +4,8 @@ import { motion, AnimatePresence, useDragControls, type PanInfo } from 'motion/r
 import { cn } from '../lib/utils';
 import { usePhone } from '../lib/phone';
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * On phones a dialog is a sheet that rises from the bottom edge and closes when its
@@ -17,7 +18,12 @@ export function useSheet(onClose: () => void) {
   return {
     phone,
     handle: (
-      <div aria-hidden="true" onPointerDown={e => controls.start(e)} data-testid="sheet-handle" className="shrink-0 flex justify-center pt-3 pb-2 touch-none cursor-grab active:cursor-grabbing">
+      <div
+        aria-hidden="true"
+        onPointerDown={e => controls.start(e)}
+        data-testid="sheet-handle"
+        className="shrink-0 flex justify-center pt-3 pb-2 touch-none cursor-grab active:cursor-grabbing"
+      >
         <span className="h-1.5 w-11 rounded-full bg-slate-300 dark:bg-slate-600" />
       </div>
     ),
@@ -31,7 +37,9 @@ export function useSheet(onClose: () => void) {
       dragListener: false,
       dragConstraints: { top: 0, bottom: 0 },
       dragElastic: { top: 0, bottom: 1 },
-      onDragEnd: (_: unknown, info: PanInfo) => { if (info.offset.y > 110 || info.velocity.y > 600) onClose(); },
+      onDragEnd: (_: unknown, info: PanInfo) => {
+        if (info.offset.y > 110 || info.velocity.y > 600) onClose();
+      },
     },
   };
 }
@@ -59,7 +67,8 @@ export function Dialog({ isOpen, onClose, label, children, className, top = fals
   useEffect(() => {
     if (!isOpen) return;
     const previous = document.activeElement as HTMLElement | null;
-    const focusable = () => [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) || [])].filter(el => el.offsetParent !== null);
+    const focusable = () =>
+      [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) || [])].filter(el => el.offsetParent !== null);
     (panel.current?.querySelector<HTMLElement>('[data-autofocus]') || panel.current)?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -72,7 +81,11 @@ export function Dialog({ isOpen, onClose, label, children, className, top = fals
       if (!items.length) return e.preventDefault();
       const [first, last] = [items[0], items[items.length - 1]];
       const inside = panel.current?.contains(document.activeElement);
-      if (e.shiftKey ? document.activeElement === first || document.activeElement === panel.current || !inside : document.activeElement === last || !inside) {
+      if (
+        e.shiftKey
+          ? document.activeElement === first || document.activeElement === panel.current || !inside
+          : document.activeElement === last || !inside
+      ) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
       }
@@ -97,7 +110,10 @@ export function Dialog({ isOpen, onClose, label, children, className, top = fals
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
           onMouseDown={e => e.target === e.currentTarget && onClose()}
-          className={cn('fixed inset-0 z-[101] flex flex-col items-center p-4 overflow-y-auto bg-black/30 backdrop-blur-sm', phone && 'justify-end p-0 overflow-hidden bg-slate-950/55')}
+          className={cn(
+            'fixed inset-0 z-[101] flex flex-col items-center p-4 overflow-y-auto bg-black/30 backdrop-blur-sm',
+            phone && 'justify-end p-0 overflow-hidden bg-slate-950/55',
+          )}
         >
           <motion.div
             ref={panel}
@@ -114,11 +130,16 @@ export function Dialog({ isOpen, onClose, label, children, className, top = fals
               'shrink-0 bg-white dark:bg-slate-800 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.5)] w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-700 outline-none',
               top ? 'mt-[8vh] mb-auto' : 'my-auto',
               className,
-              phone && ['sheet m-0 max-w-none flex flex-col rounded-t-[32px] rounded-b-none border-0', top ? 'h-[90dvh]' : 'max-h-[90dvh]'],
+              phone && [
+                'sheet m-0 max-w-none flex flex-col rounded-t-[32px] rounded-b-none border-0',
+                top ? 'h-[90dvh]' : 'max-h-[90dvh]',
+              ],
             )}
           >
             {handle}
-            <div className={phone ? 'min-h-0 overflow-y-auto overscroll-contain sheet-body' : 'contents'}>{children}</div>
+            <div className={phone ? 'min-h-0 overflow-y-auto overscroll-contain sheet-body' : 'contents'}>
+              {children}
+            </div>
           </motion.div>
         </motion.div>
       )}
@@ -134,7 +155,9 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="absolute top-4 right-4 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center transition-colors"
     >
-      <span aria-hidden="true" className="material-symbols-outlined text-slate-500 text-lg">close</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-slate-500 text-lg">
+        close
+      </span>
     </button>
   );
 }

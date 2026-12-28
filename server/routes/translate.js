@@ -5,7 +5,11 @@ import { rateLimit } from '../lib/rateLimit.js';
 import { translateDocument } from '../lib/translate.js';
 
 const router = express.Router();
-const translateLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 30, message: 'Translation limit reached. Please try again in a few minutes.' });
+const translateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  message: 'Translation limit reached. Please try again in a few minutes.',
+});
 
 /**
  * POST /api/documents/:id/translate  { to: 'en' | 'hi', refresh? }

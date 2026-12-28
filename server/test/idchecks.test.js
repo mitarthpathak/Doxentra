@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PAN_HOLDER_TYPES, checkAadhaar, checkPan, checkVid, gstinCheckChar, gstinChecksumValid, maskAadhaar, verhoeffDigit, verhoeffValid,
+  PAN_HOLDER_TYPES,
+  checkAadhaar,
+  checkPan,
+  checkVid,
+  gstinCheckChar,
+  gstinChecksumValid,
+  maskAadhaar,
+  verhoeffDigit,
+  verhoeffValid,
 } from '../lib/idchecks.js';
 
 test('Verhoeff matches the published reference values', () => {

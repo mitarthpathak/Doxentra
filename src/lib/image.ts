@@ -9,10 +9,13 @@ const MAX_EDGE_PX = 2000;
 const COMPRESS_ABOVE_BYTES = 1.5 * 1024 * 1024;
 const QUALITIES = [0.85, 0.75, 0.65, 0.55];
 
-export const isImageFile = (file: File) => /^image\/(png|jpe?g|webp)$/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name);
+export const isImageFile = (file: File) =>
+  /^image\/(png|jpe?g|webp)$/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name);
 export const isHeicFile = (file: File) => /image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
 
-async function decode(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
+async function decode(
+  file: File,
+): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
   if ('createImageBitmap' in window) {
     const bitmap = await createImageBitmap(file);
     return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };

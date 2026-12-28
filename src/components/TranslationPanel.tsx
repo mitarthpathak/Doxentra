@@ -7,7 +7,8 @@ const DEVANAGARI = /[ऀ-ॿ]/;
 
 /** The language to translate into: English for a document with Hindi text, else Hindi. */
 export function targetLanguage(doc: DocumentResult): 'en' | 'hi' {
-  const hindi = /\bhi\b/.test(doc.language || '') || DEVANAGARI.test(doc.title || '') || doc.fields.some(f => f.transliteration);
+  const hindi =
+    /\bhi\b/.test(doc.language || '') || DEVANAGARI.test(doc.title || '') || doc.fields.some(f => f.transliteration);
   return hindi ? 'en' : 'hi';
 }
 
@@ -30,15 +31,26 @@ export function TranslationPanel({ translation, onClose }: { translation: Docume
   // Below lg it opens far under the Translate button: bring it into view.
   useEffect(() => {
     const el = ref.current;
-    if (el && window.matchMedia('(width < 64rem)').matches && el.getBoundingClientRect().top > window.innerHeight * 0.6) {
+    if (
+      el &&
+      window.matchMedia('(width < 64rem)').matches &&
+      el.getBoundingClientRect().top > window.innerHeight * 0.6
+    ) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, []);
   return (
-    <div ref={ref} className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5 scroll-mt-24" data-testid="translation-panel" lang={translation.language}>
+    <div
+      ref={ref}
+      className="phone-panel bg-surface-container-low p-6 md:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-5 scroll-mt-24"
+      data-testid="translation-panel"
+      lang={translation.language}
+    >
       <div className="flex justify-between items-start gap-4">
         <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">{language} translation</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">
+            {language} translation
+          </p>
           <p className="text-xl font-headline font-bold mt-1 break-words">{translation.title}</p>
         </div>
         <button
@@ -52,7 +64,9 @@ export function TranslationPanel({ translation, onClose }: { translation: Docume
       <span
         className={cn(
           'inline-block px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border',
-          translation.method === 'ai' ? 'bg-tertiary/10 text-tertiary border-tertiary/20' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-300 border-amber-100 dark:border-amber-900/60'
+          translation.method === 'ai'
+            ? 'bg-tertiary/10 text-tertiary border-tertiary/20'
+            : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-300 border-amber-100 dark:border-amber-900/60',
         )}
         data-testid="translation-method"
       >
@@ -62,7 +76,10 @@ export function TranslationPanel({ translation, onClose }: { translation: Docume
       {translation.fields.length > 0 && (
         <ul className="space-y-2" aria-label="Translated fields">
           {translation.fields.map(f => (
-            <li key={f.key} className="px-4 py-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <li
+              key={f.key}
+              className="px-4 py-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700"
+            >
               <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">{f.label}</p>
               <p className="text-sm font-medium break-words">{f.value}</p>
               <p className="text-[10px] text-on-surface-variant break-words mt-0.5">{f.original}</p>
@@ -81,18 +98,24 @@ export function TranslationPanel({ translation, onClose }: { translation: Docume
                 onClick={() => setOpenPage(openPage === p.page ? null : p.page)}
                 className={cn(
                   'px-3 py-3 lg:py-1.5 rounded-full text-[10px] font-bold uppercase transition-colors',
-                  openPage === p.page ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary hover:bg-primary/20'
+                  openPage === p.page ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary hover:bg-primary/20',
                 )}
               >
                 Page {p.page} text
               </button>
             ))}
           </div>
-          {translation.pages.filter(p => p.page === openPage).map(p => (
-            <p key={p.page} className="text-sm text-on-surface leading-relaxed whitespace-pre-line bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-4 py-3 max-h-80 overflow-y-auto" data-testid="translation-page">
-              {p.text}
-            </p>
-          ))}
+          {translation.pages
+            .filter(p => p.page === openPage)
+            .map(p => (
+              <p
+                key={p.page}
+                className="text-sm text-on-surface leading-relaxed whitespace-pre-line bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 px-4 py-3 max-h-80 overflow-y-auto"
+                data-testid="translation-page"
+              >
+                {p.text}
+              </p>
+            ))}
         </div>
       )}
     </div>

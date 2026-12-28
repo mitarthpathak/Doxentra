@@ -108,7 +108,8 @@ export async function measureImageQuality(file: Blob): Promise<ImageQuality | nu
     ctx.drawImage(bitmap, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h);
     const gray = new Float32Array(w * h);
-    for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+    for (let i = 0; i < gray.length; i++)
+      gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
     const m = measureGray(gray, w, h);
     const report = {
       width: bitmap.width,

@@ -1,16 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HALLUCINATION_CAP, OCR_CAP, confidenceBand, looseText, overallConfidence, quoteInText,
-  scoreExtraction, scoreField, textLayerPagesFor, validationScore, valueInQuote,
+  HALLUCINATION_CAP,
+  OCR_CAP,
+  confidenceBand,
+  looseText,
+  overallConfidence,
+  quoteInText,
+  scoreExtraction,
+  scoreField,
+  textLayerPagesFor,
+  validationScore,
+  valueInQuote,
 } from '../lib/confidence.js';
 
-const page1 = 'TAX INVOICE\nInvoice No: INV-2024-0042\nDate: 12/03/2024\nGSTIN: 27ABCDE1234F1Z5\nTotal: Rs. 1,18,000.00';
+const page1 =
+  'TAX INVOICE\nInvoice No: INV-2024-0042\nDate: 12/03/2024\nGSTIN: 27ABCDE1234F1Z5\nTotal: Rs. 1,18,000.00';
 const digital = { textByPage: [page1, 'Terms and conditions'], ocrUsed: false };
 const field = over => ({
-  key: 'total_amount', label: 'Total', type: 'amount', required: true,
-  value: 'Rs. 1,18,000.00', normalizedValue: 118000, modelConfidence: 0.9,
-  page: 1, sourceQuote: 'Total: Rs. 1,18,000.00', ...over,
+  key: 'total_amount',
+  label: 'Total',
+  type: 'amount',
+  required: true,
+  value: 'Rs. 1,18,000.00',
+  normalizedValue: 118000,
+  modelConfidence: 0.9,
+  page: 1,
+  sourceQuote: 'Total: Rs. 1,18,000.00',
+  ...over,
 });
 
 test('bands: high >= 0.80, medium 0.50-0.79, low < 0.50', () => {
@@ -35,7 +52,15 @@ test('verified quote on the cited page is boosted above the model confidence', (
 });
 
 test('hallucinated quote and value are penalised to low', () => {
-  const s = scoreField(field({ value: 'Rs. 2,50,000.00', normalizedValue: 250000, sourceQuote: 'Grand Total: Rs. 2,50,000.00', modelConfidence: 0.99 }), digital);
+  const s = scoreField(
+    field({
+      value: 'Rs. 2,50,000.00',
+      normalizedValue: 250000,
+      sourceQuote: 'Grand Total: Rs. 2,50,000.00',
+      modelConfidence: 0.99,
+    }),
+    digital,
+  );
   assert.equal(s.confidence, HALLUCINATION_CAP);
   assert.equal(s.confidenceBand, 'low');
   assert.deepEqual(s.confidenceDetail.capped, ['unverified']);
@@ -55,13 +80,43 @@ test('quote found on another page scores a little less than on the cited page', 
 });
 
 test('failed validation lowers confidence', () => {
-  const ok = scoreField(field({ key: 'seller_gstin', type: 'id', format: 'gstin', value: '27ABCDE1234F1Z5', normalizedValue: '27ABCDE1234F1Z5', sourceQuote: 'GSTIN: 27ABCDE1234F1Z5' }), digital);
-  const bad = scoreField(field({ key: 'seller_gstin', type: 'id', format: 'gstin', value: '27ABCDE1234F1Z5', normalizedValue: '27ABCDE1234F1Z5', sourceQuote: 'GSTIN: 27ABCDE1234F1Z5' }),
-    { ...digital, issues: [{ severity: 'error', type: 'inconsistent', fieldKeys: ['seller_gstin'] }] });
+  const ok = scoreField(
+    field({
+      key: 'seller_gstin',
+      type: 'id',
+      format: 'gstin',
+      value: '27ABCDE1234F1Z5',
+      normalizedValue: '27ABCDE1234F1Z5',
+      sourceQuote: 'GSTIN: 27ABCDE1234F1Z5',
+    }),
+    digital,
+  );
+  const bad = scoreField(
+    field({
+      key: 'seller_gstin',
+      type: 'id',
+      format: 'gstin',
+      value: '27ABCDE1234F1Z5',
+      normalizedValue: '27ABCDE1234F1Z5',
+      sourceQuote: 'GSTIN: 27ABCDE1234F1Z5',
+    }),
+    { ...digital, issues: [{ severity: 'error', type: 'inconsistent', fieldKeys: ['seller_gstin'] }] },
+  );
   assert.equal(Math.round((ok.confidence - bad.confidence) * 100) / 100, 0.2);
   assert.equal(validationScore({ type: 'id', format: 'pan', value: 'X', normalizedValue: 'NOTAPAN1' }), 0);
-  assert.equal(validationScore({ key: 'a', type: 'string', value: 'x' }, [{ severity: 'warning', type: 'format', fieldKeys: ['a'] }]), 0.5);
-  assert.equal(validationScore({ key: 'a', type: 'string', value: 'x' }, [{ severity: 'warning', type: 'low_confidence', fieldKeys: ['a'] }]), 1, 'low_confidence issues do not feed back');
+  assert.equal(
+    validationScore({ key: 'a', type: 'string', value: 'x' }, [
+      { severity: 'warning', type: 'format', fieldKeys: ['a'] },
+    ]),
+    0.5,
+  );
+  assert.equal(
+    validationScore({ key: 'a', type: 'string', value: 'x' }, [
+      { severity: 'warning', type: 'low_confidence', fieldKeys: ['a'] },
+    ]),
+    1,
+    'low_confidence issues do not feed back',
+  );
 });
 
 test('OCR values are capped at 0.90 even when everything checks out', () => {
@@ -82,10 +137,23 @@ test('missing values score 0', () => {
 
 test('valueInQuote compares amounts, dates and IDs by their normalised form', () => {
   assert.equal(valueInQuote(field({ value: '118000' }), 'Total: Rs. 1,18,000.00'), 1);
-  assert.equal(valueInQuote({ type: 'date', value: '12 March 2024', normalizedValue: '2024-03-12' }, 'Date: 12/03/2024'), 1);
-  assert.equal(valueInQuote({ type: 'id', value: '27 ABCDE 1234F1Z5', normalizedValue: '27ABCDE1234F1Z5' }, 'GSTIN: 27ABCDE1234F1Z5'), 1);
+  assert.equal(
+    valueInQuote({ type: 'date', value: '12 March 2024', normalizedValue: '2024-03-12' }, 'Date: 12/03/2024'),
+    1,
+  );
+  assert.equal(
+    valueInQuote(
+      { type: 'id', value: '27 ABCDE 1234F1Z5', normalizedValue: '27ABCDE1234F1Z5' },
+      'GSTIN: 27ABCDE1234F1Z5',
+    ),
+    1,
+  );
   assert.equal(valueInQuote({ type: 'string', value: 'Sample Retail' }, 'Bill To: Example Traders'), 0);
-  assert.equal(valueInQuote({ type: 'enum', value: '₹', normalizedValue: 'INR' }, 'Total ₹ 18,880.00'), 1, 'symbol-only value');
+  assert.equal(
+    valueInQuote({ type: 'enum', value: '₹', normalizedValue: 'INR' }, 'Total ₹ 18,880.00'),
+    1,
+    'symbol-only value',
+  );
 });
 
 test('quoteInText tolerates small extraction differences but not invented text', () => {
@@ -95,18 +163,32 @@ test('quoteInText tolerates small extraction differences but not invented text',
 });
 
 test('overall confidence is the mean of required fields minus issue penalties', () => {
-  const fields = [{ required: true, confidence: 0.9 }, { required: true, confidence: 0.7 }, { required: false, confidence: 0.1 }];
+  const fields = [
+    { required: true, confidence: 0.9 },
+    { required: true, confidence: 0.7 },
+    { required: false, confidence: 0.1 },
+  ];
   assert.equal(overallConfidence(fields), 0.8);
   assert.equal(overallConfidence(fields, [{ severity: 'error' }, { severity: 'warning' }, { severity: 'info' }]), 0.73);
-  assert.equal(overallConfidence([{ required: false, value: 'x', confidence: 0.6 }]), 0.6, 'falls back to found fields');
+  assert.equal(
+    overallConfidence([{ required: false, value: 'x', confidence: 0.6 }]),
+    0.6,
+    'falls back to found fields',
+  );
   assert.equal(overallConfidence([]), 0);
 });
 
 test('scoreExtraction scores fields and entities; textLayerPagesFor marks text vs OCR pages', () => {
-  const x = scoreExtraction({
-    fields: [field(), field({ key: 'due_date', type: 'date', value: null, normalizedValue: null })],
-    entities: [{ type: 'ID', value: '27ABCDE1234F1Z5', page: 1, sourceQuote: 'GSTIN: 27ABCDE1234F1Z5' }, { type: 'ORG', value: 'Imaginary Corp', page: 1, sourceQuote: 'Imaginary Corp' }],
-  }, digital);
+  const x = scoreExtraction(
+    {
+      fields: [field(), field({ key: 'due_date', type: 'date', value: null, normalizedValue: null })],
+      entities: [
+        { type: 'ID', value: '27ABCDE1234F1Z5', page: 1, sourceQuote: 'GSTIN: 27ABCDE1234F1Z5' },
+        { type: 'ORG', value: 'Imaginary Corp', page: 1, sourceQuote: 'Imaginary Corp' },
+      ],
+    },
+    digital,
+  );
   assert.equal(x.fields[0].confidenceBand, 'high');
   assert.equal(x.fields[1].confidence, 0);
   assert.ok(x.entities[0].confidence >= 0.8);

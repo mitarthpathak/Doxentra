@@ -4,7 +4,17 @@ import { normalizeResult, buildFallbackGraph } from '../lib/ai.js';
 
 test('normalizeResult builds a single-root tree with parent edges', () => {
   const { graph, metadata } = normalizeResult({
-    metadata: { title: 'Cells', description: 'd', complexity: 42, category: 'Biology', roadmap: [{ title: 'A', desc: 'a' }, { title: 'B', desc: 'b' }], relatedModules: [{ icon: 'science', title: 'X', desc: 'x' }] },
+    metadata: {
+      title: 'Cells',
+      description: 'd',
+      complexity: 42,
+      category: 'Biology',
+      roadmap: [
+        { title: 'A', desc: 'a' },
+        { title: 'B', desc: 'b' },
+      ],
+      relatedModules: [{ icon: 'science', title: 'X', desc: 'x' }],
+    },
     nodes: [
       { id: 'r', label: 'Cell', type: 'major' },
       { id: 'r2', label: 'Second root', type: 'major' },
@@ -14,7 +24,10 @@ test('normalizeResult builds a single-root tree with parent edges', () => {
       { id: 'o', label: 'Orphan', type: 'concept', parentId: 'missing' },
       { id: 'x', label: '' },
     ],
-    links: [{ from: 's', to: 'o', label: 'relates' }, { from: 'nope', to: 's', label: 'bad' }],
+    links: [
+      { from: 's', to: 'o', label: 'relates' },
+      { from: 'nope', to: 's', label: 'bad' },
+    ],
   });
 
   assert.equal(graph.nodes.filter(n => n.type === 'major').length, 1);
@@ -26,7 +39,10 @@ test('normalizeResult builds a single-root tree with parent edges', () => {
   assert.ok(graph.edges.some(e => e.label === 'relates'));
   assert.ok(!graph.edges.some(e => e.label === 'bad'));
   assert.equal(metadata.complexity, 10, 'complexity clamped');
-  assert.deepEqual(metadata.roadmap.map(r => r.status), ['completed', 'in-progress']);
+  assert.deepEqual(
+    metadata.roadmap.map(r => r.status),
+    ['completed', 'in-progress'],
+  );
 });
 
 test('normalizeResult breaks parent cycles', () => {
@@ -46,7 +62,9 @@ test('normalizeResult rejects an empty graph', () => {
 });
 
 test('fallback graph is a connected tree', () => {
-  const { graph, metadata } = buildFallbackGraph('neuron neuron neuron synapse synapse axon dendrite signal signal cortex memory learning');
+  const { graph, metadata } = buildFallbackGraph(
+    'neuron neuron neuron synapse synapse axon dendrite signal signal cortex memory learning',
+  );
   assert.equal(graph.nodes[0].type, 'major');
   assert.equal(graph.edges.length, graph.nodes.length - 1);
   assert.ok(metadata.title);

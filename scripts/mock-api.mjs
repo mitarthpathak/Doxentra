@@ -44,9 +44,9 @@ const fixtures = readdirSync(fixtureDir)
 // Scans and photos are matched by file hash (samples/manifest.json),
 // digital PDFs by the "_match" regex on their text.
 const manifestPath = path.join(root, 'samples/manifest.json');
-const byHash = new Map(existsSync(manifestPath)
-  ? JSON.parse(readFileSync(manifestPath, 'utf8')).map(m => [m.sha256, m.fixture])
-  : []);
+const byHash = new Map(
+  existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')).map(m => [m.sha256, m.fixture]) : [],
+);
 
 function pick(parts) {
   const file = parts.find(p => p.inlineData);
@@ -56,10 +56,15 @@ function pick(parts) {
     const hit = name && fixtures.find(f => f.name === name);
     if (hit) return hit;
   }
-  const text = parts.filter(p => p.text).map(p => p.text).join('\n');
+  const text = parts
+    .filter(p => p.text)
+    .map(p => p.text)
+    .join('\n');
   const doc = text.includes('DOCUMENT TEXT') ? text.slice(text.indexOf('DOCUMENT TEXT')) : '';
-  return fixtures.find(f => !f.name.startsWith('translate-') && f.json._match && new RegExp(f.json._match, 'i').test(doc))
-    || fixtures.find(f => f.name === 'invoice.json');
+  return (
+    fixtures.find(f => !f.name.startsWith('translate-') && f.json._match && new RegExp(f.json._match, 'i').test(doc)) ||
+    fixtures.find(f => f.name === 'invoice.json')
+  );
 }
 
 if (process.env.MOCK_AI !== 'off') {
@@ -77,7 +82,8 @@ if (process.env.MOCK_AI !== 'off') {
           console.log(`[mock] ${model} -> ${t.name}`);
           return { text: JSON.stringify(answer), modelVersion: `${model} (mock)` };
         }
-        if (prompt.startsWith('Locate the following')) return { text: '{"locations":[]}', modelVersion: `${model} (mock)` };
+        if (prompt.startsWith('Locate the following'))
+          return { text: '{"locations":[]}', modelVersion: `${model} (mock)` };
         if (!parts.some(p => /DOCUMENT TEXT|ocrText|document-intelligence/.test(p.text || ''))) {
           // Concept-map prompt: let the caller fall back to the keyword map.
           throw Object.assign(new Error('mock: concept map not mocked'), { status: 400 });
@@ -94,4 +100,6 @@ if (process.env.MOCK_AI !== 'off') {
 
 await connectDB();
 const port = Number(process.env.PORT || 3001);
-app.listen(port, () => console.log(`Mock API on http://localhost:${port} (AI ${process.env.MOCK_AI === 'off' ? 'off' : 'mocked'})`));
+app.listen(port, () =>
+  console.log(`Mock API on http://localhost:${port} (AI ${process.env.MOCK_AI === 'off' ? 'off' : 'mocked'})`),
+);

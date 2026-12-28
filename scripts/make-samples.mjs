@@ -27,7 +27,8 @@ const BASE_CSS = `
   .sig { margin-top: 48px; text-align: right; }
   .stamp { display: inline-block; border: 2px solid #1d4ed8; color: #1d4ed8; border-radius: 50%; padding: 18px 10px; transform: rotate(-12deg); font-size: 10px; font-weight: bold; }
 `;
-const page = (body, css = '') => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}${css}</style></head><body><div class="page">${body}</div></body></html>`;
+const page = (body, css = '') =>
+  `<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}${css}</style></head><body><div class="page">${body}</div></body></html>`;
 
 // ─── (a) digital invoice, correct maths ──────────────────────────────
 const invoiceOk = page(`
@@ -130,7 +131,8 @@ const marksheet = page(`
 
 // ─── (e) filled application form (scanned photo) ─────────────────────
 const hand = 'font-family: FreeSerif, serif; font-style: italic; color: #1e3a8a; font-size: 15px;';
-const formLine = (label, value) => `<tr><td style="width:36%;border:none;padding:9px 0">${label}</td><td style="border:none;border-bottom:1px solid #6b7280;${hand}">${value}</td></tr>`;
+const formLine = (label, value) =>
+  `<tr><td style="width:36%;border:none;padding:9px 0">${label}</td><td style="border:none;border-bottom:1px solid #6b7280;${hand}">${value}</td></tr>`;
 const form = page(`
   <div style="text-align:center"><b>EXAMPLE COLLEGE OF ARTS AND SCIENCE, NAGPUR</b><h1 style="margin-top:6px">Admission Application Form</h1><div>Session 2024-25</div></div>
   <p>Application No: <span style="${hand}">ADM/2024/1093</span></p>
@@ -280,15 +282,30 @@ const p = await ctx.newPage();
 
 async function pdf(name, html, landscape = false) {
   await p.setContent(html, { waitUntil: 'load' });
-  await p.pdf({ path: `${OUT}/${name}`, format: 'A4', landscape, printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' } });
+  await p.pdf({
+    path: `${OUT}/${name}`,
+    format: 'A4',
+    landscape,
+    printBackground: true,
+    margin: { top: '0', bottom: '0', left: '0', right: '0' },
+  });
 }
 
-async function scan(html, { angle, seed, quality = 0.72, scale = 2, filter = 'blur(0.6px) grayscale(0.6) contrast(1.1)' }) {
+async function scan(
+  html,
+  { angle, seed, quality = 0.72, scale = 2, filter = 'blur(0.6px) grayscale(0.6) contrast(1.1)' },
+) {
   const s = await browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: scale });
   await s.setContent(html, { waitUntil: 'load' });
   const png = await s.screenshot({ fullPage: false });
   await s.close();
-  const dataUrl = await p.evaluate(new Function(`return (${SCAN_JS})`)(), { src: `data:image/png;base64,${png.toString('base64')}`, angle, seed, quality, filter });
+  const dataUrl = await p.evaluate(new Function(`return (${SCAN_JS})`)(), {
+    src: `data:image/png;base64,${png.toString('base64')}`,
+    angle,
+    seed,
+    quality,
+    filter,
+  });
   return Buffer.from(dataUrl.split(',')[1], 'base64');
 }
 
@@ -303,15 +320,31 @@ if (want('d')) await pdf('d-marksheet-wrong-total.pdf', marksheet);
 if (want('e')) writeFileSync(`${OUT}/e-application-form-scan.jpg`, await scan(form, { angle: 1.6, seed: 7 }));
 if (want('f')) {
   const idJpeg = await scan(idCard, { angle: -2.2, seed: 11, quality: 0.7 });
-  await p.setContent(`<!doctype html><html><body style="margin:0"><img src="data:image/jpeg;base64,${idJpeg.toString('base64')}" style="width:210mm;height:297mm;display:block"></body></html>`, { waitUntil: 'load' });
-  await p.pdf({ path: `${OUT}/f-student-id-scanned.pdf`, format: 'A4', margin: { top: '0', bottom: '0', left: '0', right: '0' } });
+  await p.setContent(
+    `<!doctype html><html><body style="margin:0"><img src="data:image/jpeg;base64,${idJpeg.toString('base64')}" style="width:210mm;height:297mm;display:block"></body></html>`,
+    { waitUntil: 'load' },
+  );
+  await p.pdf({
+    path: `${OUT}/f-student-id-scanned.pdf`,
+    format: 'A4',
+    margin: { top: '0', bottom: '0', left: '0', right: '0' },
+  });
 }
 if (want('g')) await pdf('g-notice-bilingual-hindi-english.pdf', notice);
 if (want('h')) await pdf('h-report-unusual-layout.pdf', report);
 if (want('i')) await pdf('i-student-id-asha-verma.pdf', idCardAsha);
 if (want('j')) await pdf('j-invoice-duplicate-number.pdf', invoiceDuplicate);
 // The same form as e, photographed out of focus in dim light (image-quality warnings).
-if (want('k')) writeFileSync(`${OUT}/k-application-form-blurry-photo.jpg`, await scan(form, { angle: -3.1, seed: 5, quality: 0.8, filter: 'blur(2.6px) grayscale(0.6) brightness(0.4) contrast(0.9)' }));
+if (want('k'))
+  writeFileSync(
+    `${OUT}/k-application-form-blurry-photo.jpg`,
+    await scan(form, {
+      angle: -3.1,
+      seed: 5,
+      quality: 0.8,
+      filter: 'blur(2.6px) grayscale(0.6) brightness(0.4) contrast(0.9)',
+    }),
+  );
 await browser.close();
 
 // Manifest: which canned answer the mock API uses for each sample (by file hash).

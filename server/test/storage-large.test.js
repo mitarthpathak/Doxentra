@@ -9,21 +9,37 @@ test('MongoDB large uploads round-trip through GridFS and clean up on replacemen
   const records = new Map();
   const files = new Map();
   class FakeBucket {
-    find({ _id }) { return { hasNext: async () => files.has(_id) }; }
-    async delete(id) { files.delete(id); }
+    find({ _id }) {
+      return { hasNext: async () => files.has(_id) };
+    }
+    async delete(id) {
+      files.delete(id);
+    }
     openUploadStreamWithId(id) {
       const chunks = [];
       return new Writable({
-        write(chunk, encoding, callback) { chunks.push(Buffer.from(chunk)); callback(); },
-        final(callback) { files.set(id, Buffer.concat(chunks)); callback(); },
+        write(chunk, encoding, callback) {
+          chunks.push(Buffer.from(chunk));
+          callback();
+        },
+        final(callback) {
+          files.set(id, Buffer.concat(chunks));
+          callback();
+        },
       });
     }
-    openDownloadStream(id) { return Readable.from([files.get(id)]); }
+    openDownloadStream(id) {
+      return Readable.from([files.get(id)]);
+    }
   }
   t.mock.getter(mongoose.mongo, 'GridFSBucket', () => FakeBucket);
   t.mock.getter(mongoose, 'connection', () => ({ readyState: 1, db: {} }));
-  t.mock.method(StoredFileModel, 'updateOne', async ({ _id }, { $set }) => { records.set(_id, $set); });
-  t.mock.method(StoredFileModel, 'deleteOne', async ({ _id }) => { records.delete(_id); });
+  t.mock.method(StoredFileModel, 'updateOne', async ({ _id }, { $set }) => {
+    records.set(_id, $set);
+  });
+  t.mock.method(StoredFileModel, 'deleteOne', async ({ _id }) => {
+    records.delete(_id);
+  });
   t.mock.method(StoredFileModel, 'findById', id => ({ lean: async () => records.get(id) || null }));
 
   const path = 'uploads/g_test/large.pdf';

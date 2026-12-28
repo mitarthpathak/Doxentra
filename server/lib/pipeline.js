@@ -18,9 +18,19 @@ import { ocrValidationInput, validateOcrFields, ocrValidationIssues } from './oc
 export function finalizeExtraction(rawExtraction, { now, ocrValidation, ...ctx }) {
   rawExtraction = applyFieldPolicy(rawExtraction);
   const extraction = calibrateClassification(rawExtraction, { textByPage: ctx.textByPage });
-  const ruleIssues = [...validateExtraction(ocrValidationInput(extraction), { now, textByPage: ctx.textByPage }), ...qualityIssues(ctx.quality)];
-  const scored = validateOcrFields(scoreExtraction(extraction, { ...ctx, poorImage: isPoorImage(ctx.quality), issues: ruleIssues }), ruleIssues,
-    { enabled: ocrValidation ?? extraction.ocr?.validationEnabled !== false });
-  const issues = sortIssues([...ruleIssues, ...ocrValidationIssues(scored.fields, ruleIssues), ...lowConfidenceIssues(scored.fields)]);
+  const ruleIssues = [
+    ...validateExtraction(ocrValidationInput(extraction), { now, textByPage: ctx.textByPage }),
+    ...qualityIssues(ctx.quality),
+  ];
+  const scored = validateOcrFields(
+    scoreExtraction(extraction, { ...ctx, poorImage: isPoorImage(ctx.quality), issues: ruleIssues }),
+    ruleIssues,
+    { enabled: ocrValidation ?? extraction.ocr?.validationEnabled !== false },
+  );
+  const issues = sortIssues([
+    ...ruleIssues,
+    ...ocrValidationIssues(scored.fields, ruleIssues),
+    ...lowConfidenceIssues(scored.fields),
+  ]);
   return { ...scored, issues, overallConfidence: overallConfidence(scored.fields, issues) };
 }

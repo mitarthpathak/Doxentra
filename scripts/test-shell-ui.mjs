@@ -17,7 +17,9 @@ const page = await context.newPage();
 page.setDefaultTimeout(10_000);
 const problems = [];
 page.on('pageerror', e => problems.push(e.message));
-page.on('console', m => { if (m.type() === 'error' && !/status of 40[134]/.test(m.text())) problems.push(m.text()); });
+page.on('console', m => {
+  if (m.type() === 'error' && !/status of 40[134]/.test(m.text())) problems.push(m.text());
+});
 const shot = name => out && page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
 const nav = name => page.locator('header nav button', { hasText: new RegExp(`^${name}$`) }).click();
 const hash = () => page.evaluate(() => window.location.hash);
@@ -29,7 +31,16 @@ try {
   await page.evaluate(id => localStorage.setItem('doxentra_guest', id), guest);
   const upload = async names => {
     for (const name of names) {
-      const r = await page.request.post(`${WEB}/api/extract`, { headers: { 'x-guest-id': guest }, multipart: { files: { name, mimeType: 'application/pdf', buffer: readFileSync(new URL(`../samples/${name}`, import.meta.url)) } } });
+      const r = await page.request.post(`${WEB}/api/extract`, {
+        headers: { 'x-guest-id': guest },
+        multipart: {
+          files: {
+            name,
+            mimeType: 'application/pdf',
+            buffer: readFileSync(new URL(`../samples/${name}`, import.meta.url)),
+          },
+        },
+      });
       assert.equal(r.status(), 200, name);
     }
   };
@@ -42,12 +53,20 @@ try {
   // Empty workspace, then documents without an account.
   await page.goto(`${WEB}/#/insights`);
   await page.getByText('Insights appear here once you upload documents.').waitFor();
-  await upload(['a-invoice-digital.pdf', 'b-invoice-total-mismatch.pdf', 'c-certificate-issued-after-expiry.pdf', 'd-marksheet-wrong-total.pdf']);
+  await upload([
+    'a-invoice-digital.pdf',
+    'b-invoice-total-mismatch.pdf',
+    'c-certificate-issued-after-expiry.pdf',
+    'd-marksheet-wrong-total.pdf',
+  ]);
   await page.reload();
   await page.getByTestId('review-queue').waitFor();
   assert.equal(await hash(), '#/insights', 'reload keeps the screen');
-  assert.ok(await page.getByTestId('review-queue').getByRole('button').count() >= 2, 'documents with errors are queued');
-  assert.ok(await page.getByTestId('spend').getByRole('img').count() === 12, 'twelve months');
+  assert.ok(
+    (await page.getByTestId('review-queue').getByRole('button').count()) >= 2,
+    'documents with errors are queued',
+  );
+  assert.ok((await page.getByTestId('spend').getByRole('img').count()) === 12, 'twelve months');
   await page.getByTestId('spend').getByText('View as table').click();
   assert.equal(await page.getByTestId('spend').locator('tbody tr').count(), 12);
   await page.getByTestId('spend').getByRole('img').last().focus();
@@ -57,13 +76,32 @@ try {
     const response = await route.fetch();
     const body = await response.json();
     const date = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
-    body.deadlines.push({ ...body.deadlines[0], fieldKey: 'coming', title: 'Coming deadline', date, daysLeft: 10, status: 'soon' });
+    body.deadlines.push({
+      ...body.deadlines[0],
+      fieldKey: 'coming',
+      title: 'Coming deadline',
+      date,
+      daysLeft: 10,
+      status: 'soon',
+    });
     await route.fulfill({ response, json: body });
   });
   await page.reload();
-  await page.getByTestId('deadlines').getByRole('button', { name: /Coming deadline/ }).waitFor();
-  assert.match(await page.getByTestId('deadlines').getByRole('button', { name: /Coming deadline/ }).innerText(), /In 10 days/);
-  const [ics] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Add to calendar' }).click()]);
+  await page
+    .getByTestId('deadlines')
+    .getByRole('button', { name: /Coming deadline/ })
+    .waitFor();
+  assert.match(
+    await page
+      .getByTestId('deadlines')
+      .getByRole('button', { name: /Coming deadline/ })
+      .innerText(),
+    /In 10 days/,
+  );
+  const [ics] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Add to calendar' }).click(),
+  ]);
   assert.match(readFileSync(await ics.path(), 'utf8'), /^BEGIN:VCALENDAR/);
   await page.unroute('**/api/insights');
 
@@ -92,8 +130,17 @@ try {
   await shot('library');
   await page.getByLabel('Document type').selectOption('invoice');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="document-card"]').length === 2);
-  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'All as CSV' }).click()]);
-  assert.equal(readFileSync(await csv.path(), 'utf8').trim().split('\r\n').length, 3, 'a heading and two invoices');
+  const [csv] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'All as CSV' }).click(),
+  ]);
+  assert.equal(
+    readFileSync(await csv.path(), 'utf8')
+      .trim()
+      .split('\r\n').length,
+    3,
+    'a heading and two invoices',
+  );
   await page.getByLabel('Document type').selectOption('');
   await page.getByLabel('Filter documents').fill('no such document');
   await page.getByText('No documents match these filters.').waitFor();
@@ -134,15 +181,24 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'auth-email');
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab');
-    assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), 'focus stays in the dialog');
+    assert.ok(
+      await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))),
+      'focus stays in the dialog',
+    );
   }
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Sign In', 'focus returns');
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+    'Sign In',
+    'focus returns',
+  );
   await signIn.click();
   await dialog.getByRole('button', { name: 'Sign Up', exact: true }).click();
   await dialog.locator('form[aria-busy], form').first().waitFor();
-  await page.waitForFunction(() => document.querySelectorAll('#auth-email').length === 1 && document.querySelector('#auth-age'));
+  await page.waitForFunction(
+    () => document.querySelectorAll('#auth-email').length === 1 && document.querySelector('#auth-age'),
+  );
   const email = `${guest}@example.com`;
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Phone Number').fill('9876543210');
@@ -171,7 +227,10 @@ try {
   await page.getByRole('button', { name: 'Change password' }).click();
   await page.getByText('Password changed.').waitFor();
   await shot('account');
-  const [data] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all data' }).click()]);
+  const [data] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download all data' }).click(),
+  ]);
   assert.equal(JSON.parse(readFileSync(await data.path(), 'utf8')).documents.length, 4);
   await page.getByRole('button', { name: 'Delete account…' }).click();
   await page.getByLabel('Enter your password to confirm').fill('shell-pass-2');
@@ -188,11 +247,16 @@ try {
     await page.goto(`${WEB}/#/${screen}`);
     await page.getByRole('heading', { level: 2 }).waitFor();
     await page.waitForTimeout(400);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${screen} fits a 360 px screen`);
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      `${screen} fits a 360 px screen`,
+    );
     await shot(`${screen}-mobile`);
   }
   assert.deepEqual(problems, []);
-  console.log('PASS: links, back button, reload, dead link, guest library, filters, export, insights, palette, cases, dialogs, account data and deletion, mobile layout.');
+  console.log(
+    'PASS: links, back button, reload, dead link, guest library, filters, export, insights, palette, cases, dialogs, account data and deletion, mobile layout.',
+  );
 } catch (err) {
   await shot('failure');
   console.error('Page problems:', problems);

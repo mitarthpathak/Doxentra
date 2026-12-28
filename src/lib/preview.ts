@@ -12,7 +12,12 @@
  */
 import { ApiError, apiFetch, authHeaders } from './api';
 
-export interface Rect { left: number; top: number; width: number; height: number } // % of the page
+export interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} // % of the page
 
 export interface LoadedSource {
   kind: 'pdf' | 'image';
@@ -22,21 +27,34 @@ export interface LoadedSource {
 
 const sources = new Map<string, Promise<LoadedSource>>();
 const pdfs = new Map<string, Promise<any>>();
-interface FieldLocation { key: string; value: string; box: number[] | null }
+interface FieldLocation {
+  key: string;
+  value: string;
+  box: number[] | null;
+}
 const locations = new Map<string, FieldLocation[]>();
 const locating = new Map<string, Promise<FieldLocation[]>>();
 
 /** Resolve missing scan coordinates once per page; only successful boxes are cached. */
-export async function locateFieldBox(docId: string, page: number, fieldKey: string, value: string | null): Promise<number[] | null> {
+export async function locateFieldBox(
+  docId: string,
+  page: number,
+  fieldKey: string,
+  value: string | null,
+): Promise<number[] | null> {
   const id = `${docId}:${page}`;
   const matches = (f: FieldLocation) => f.key === fieldKey && f.value === value;
   const cached = locations.get(id)?.find(matches);
   if (cached?.box) return cached.box;
   if (!locating.has(id)) {
     const work = apiFetch<{ locations: FieldLocation[] }>(`/documents/${encodeURIComponent(docId)}/field-locations`, {
-      method: 'POST', body: JSON.stringify({ page }),
+      method: 'POST',
+      body: JSON.stringify({ page }),
     }).then(result => {
-      locations.set(id, result.locations.filter(f => f.box?.length === 4));
+      locations.set(
+        id,
+        result.locations.filter(f => f.box?.length === 4),
+      );
       return result.locations;
     });
     locating.set(id, work);
@@ -61,7 +79,9 @@ async function fetchSource(url: string, external: boolean): Promise<Blob> {
 export function loadSource(docId: string): Promise<LoadedSource> {
   if (!sources.has(docId)) {
     const p = (async () => {
-      const info = await apiFetch<{ url: string; external: boolean; mimeType?: string }>(`/documents/${encodeURIComponent(docId)}/file-url`);
+      const info = await apiFetch<{ url: string; external: boolean; mimeType?: string }>(
+        `/documents/${encodeURIComponent(docId)}/file-url`,
+      );
       let blob: Blob;
       try {
         blob = await fetchSource(info.url, info.external);
@@ -72,7 +92,11 @@ export function loadSource(docId: string): Promise<LoadedSource> {
         blob = await fetchSource(`/api/documents/${encodeURIComponent(docId)}/file`, false);
       }
       const type = info.mimeType || blob.type;
-      return { kind: /pdf/i.test(type) ? 'pdf' : 'image', url: URL.createObjectURL(blob), data: await blob.arrayBuffer() } as LoadedSource;
+      return {
+        kind: /pdf/i.test(type) ? 'pdf' : 'image',
+        url: URL.createObjectURL(blob),
+        data: await blob.arrayBuffer(),
+      } as LoadedSource;
     })();
     p.catch(() => sources.delete(docId)); // allow a retry
     sources.set(docId, p);
@@ -83,10 +107,12 @@ export function loadSource(docId: string): Promise<LoadedSource> {
 let pdfjsPromise: Promise<any> | null = null;
 function pdfjs() {
   if (!pdfjsPromise) {
-    pdfjsPromise = Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([lib, worker]) => {
-      lib.GlobalWorkerOptions.workerSrc = worker.default;
-      return lib;
-    });
+    pdfjsPromise = Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(
+      ([lib, worker]) => {
+        lib.GlobalWorkerOptions.workerSrc = worker.default;
+        return lib;
+      },
+    );
   }
   return pdfjsPromise;
 }
@@ -123,15 +149,30 @@ export async function renderPdfPage(docId: string, pageNumber: number, canvas: H
 // ─── Locating text on a PDF page ────────────────────────────────────
 const DEVANAGARI_DIGITS = /[०-९]/g;
 /** Comparison form: NFKC, lower case, ASCII digits, no whitespace. */
-const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(DEVANAGARI_DIGITS, d => String(d.charCodeAt(0) - 0x0966)).replace(/\s+/g, '');
+const norm = (s: string) =>
+  s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(DEVANAGARI_DIGITS, d => String(d.charCodeAt(0) - 0x0966))
+    .replace(/\s+/g, '');
 
-interface Item { str: string; transform: number[]; width: number; height: number }
+interface Item {
+  str: string;
+  transform: number[];
+  width: number;
+  height: number;
+}
 
 /**
  * Boxes (as % of the page) of `value` on a PDF page, preferably inside
  * `quote`; falls back to the quote itself. Empty when neither is found.
  */
-export async function findTextRects(page: any, viewport: any, quote: string | null, value: string | null): Promise<Rect[]> {
+export async function findTextRects(
+  page: any,
+  viewport: any,
+  quote: string | null,
+  value: string | null,
+): Promise<Rect[]> {
   const lib = await pdfjs();
   const content = await page.getTextContent();
   const items: Item[] = content.items.filter((it: any) => typeof it.str === 'string' && it.str.length);

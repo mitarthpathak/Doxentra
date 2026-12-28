@@ -23,9 +23,19 @@ import { nameKey } from './validate.js';
 
 // Fields worth a node, in this order, besides the person's name and IDs.
 const KEY_FIELDS = [
-  'date_of_birth', 'father_or_guardian_name', 'mother_name', 'gender',
-  'invoice_number', 'invoice_date', 'total_amount', 'seller_gstin', 'buyer_gstin',
-  'certificate_title', 'issue_date', 'percentage_or_cgpa', 'result',
+  'date_of_birth',
+  'father_or_guardian_name',
+  'mother_name',
+  'gender',
+  'invoice_number',
+  'invoice_date',
+  'total_amount',
+  'seller_gstin',
+  'buyer_gstin',
+  'certificate_title',
+  'issue_date',
+  'percentage_or_cgpa',
+  'result',
 ];
 const MAX_FIELDS_PER_DOC = 6;
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 };
@@ -67,8 +77,14 @@ export function buildEntityGraph(docs) {
   };
   const tree = (parent, child) => edges.push({ source: parent, target: child, label: 'contains', importance: 5 });
 
-  addNode({ id: 'workspace', type: 'major', label: 'Your documents', caption: 'Workspace', parentId: null,
-    desc: `${plural(docs.length, 'document')} in this workspace.` });
+  addNode({
+    id: 'workspace',
+    type: 'major',
+    label: 'Your documents',
+    caption: 'Workspace',
+    parentId: null,
+    desc: `${plural(docs.length, 'document')} in this workspace.`,
+  });
 
   // People, grouped like the cross-document checks group them.
   const parentOf = new Map(); // doc id → entity node id
@@ -80,14 +96,31 @@ export function buildEntityGraph(docs) {
   groupPeople(personRecords(ordered)).forEach((group, i) => {
     const names = [...new Set(group.records.map(r => r.nameField.value))];
     const idLabels = [...new Set(group.records.flatMap(r => r.ids.map(id => `${id.label} ${id.field.value}`)))];
-    const linkedBy = [...group.links.values()].includes('id') ? 'a shared identifier' : group.records.length > 1 ? 'the same name' : null;
+    const linkedBy = [...group.links.values()].includes('id')
+      ? 'a shared identifier'
+      : group.records.length > 1
+        ? 'the same name'
+        : null;
     const id = `person:${i}`;
-    addNode({ id, type: 'header', label: names[0], caption: 'Person', parentId: 'workspace',
+    addNode({
+      id,
+      type: 'header',
+      label: names[0],
+      caption: 'Person',
+      parentId: 'workspace',
       desc: [
         `Appears in ${plural(new Set(group.records.map(r => docId(r.doc))).size, 'document')}${linkedBy ? `, linked by ${linkedBy}` : ''}.`,
-        names.length > 1 ? `Also written as ${names.slice(1).map(n => `"${n}"`).join(', ')}.` : '',
+        names.length > 1
+          ? `Also written as ${names
+              .slice(1)
+              .map(n => `"${n}"`)
+              .join(', ')}.`
+          : '',
         idLabels.length ? `Identifiers: ${idLabels.slice(0, 4).join(' · ')}.` : '',
-      ].filter(Boolean).join(' ') });
+      ]
+        .filter(Boolean)
+        .join(' '),
+    });
     tree('workspace', id);
     for (const r of group.records) {
       if (!parentOf.has(docId(r.doc))) parentOf.set(docId(r.doc), id);
@@ -103,8 +136,15 @@ export function buildEntityGraph(docs) {
   for (const doc of ordered) {
     const { seller, buyer } = parties(doc);
     for (const p of [seller, buyer].filter(Boolean)) {
-      const node = addNode({ id: orgId(p.key), type: 'header', label: p.name, caption: 'Organisation', parentId: 'workspace',
-        desc: p.gstin ? `GSTIN ${p.gstin}.` : '', documents: new Set() });
+      const node = addNode({
+        id: orgId(p.key),
+        type: 'header',
+        label: p.name,
+        caption: 'Organisation',
+        parentId: 'workspace',
+        desc: p.gstin ? `GSTIN ${p.gstin}.` : '',
+        documents: new Set(),
+      });
       node.documents.add(docId(doc));
       if (!edges.some(e => e.target === node.id)) tree('workspace', node.id);
     }
@@ -122,8 +162,15 @@ export function buildEntityGraph(docs) {
   for (const doc of ordered) {
     const id = `doc:${docId(doc)}`;
     const parent = parentOf.get(docId(doc)) || 'workspace';
-    addNode({ id, type: 'sub-topic', label: titleOf(doc), caption: getDocType(typeOf(doc)).label, parentId: parent,
-      documentId: docId(doc), desc: `${getDocType(typeOf(doc)).label} · ${doc.filename}.${doc.extraction?.summary ? ` ${doc.extraction.summary}` : ''}` });
+    addNode({
+      id,
+      type: 'sub-topic',
+      label: titleOf(doc),
+      caption: getDocType(typeOf(doc)).label,
+      parentId: parent,
+      documentId: docId(doc),
+      desc: `${getDocType(typeOf(doc)).label} · ${doc.filename}.${doc.extraction?.summary ? ` ${doc.extraction.summary}` : ''}`,
+    });
     tree(parent, id);
     const keys = shownFields.get(docId(doc)) || new Set();
     const fields = fieldsOf(doc).filter(f => f.value != null);
@@ -133,8 +180,16 @@ export function buildEntityGraph(docs) {
     ].slice(0, Math.max(MAX_FIELDS_PER_DOC, keys.size));
     for (const f of chosen) {
       const fid = `field:${docId(doc)}:${f.key}`;
-      addNode({ id: fid, type: 'concept', label: `${f.label}: ${shown(f)}`, caption: 'Field', parentId: id,
-        documentId: docId(doc), fieldKey: f.key, desc: `${f.label}: ${shown(f)} — in ${titleOf(doc)}${f.page ? `, page ${f.page}` : ''}.` });
+      addNode({
+        id: fid,
+        type: 'concept',
+        label: `${f.label}: ${shown(f)}`,
+        caption: 'Field',
+        parentId: id,
+        documentId: docId(doc),
+        fieldKey: f.key,
+        desc: `${f.label}: ${shown(f)} — in ${titleOf(doc)}${f.page ? `, page ${f.page}` : ''}.`,
+      });
       tree(id, fid);
     }
   }
@@ -146,8 +201,16 @@ export function buildEntityGraph(docs) {
     const ends = issue.refs.map(nodeFor).filter(Boolean);
     for (let a = 0; a < ends.length; a++) {
       for (let b = a + 1; b < ends.length; b++) {
-        edges.push({ source: ends[a].id, target: ends[b].id, label: 'conflicts with', kind: 'mismatch',
-          severity: issue.severity, rule: issue.rule, message: issue.message, importance: 6 });
+        edges.push({
+          source: ends[a].id,
+          target: ends[b].id,
+          label: 'conflicts with',
+          kind: 'mismatch',
+          severity: issue.severity,
+          rule: issue.rule,
+          message: issue.message,
+          importance: 6,
+        });
         ends[a].severity = worse(ends[a].severity, issue.severity);
         ends[b].severity = worse(ends[b].severity, issue.severity);
       }
@@ -165,7 +228,12 @@ export function buildEntityGraph(docs) {
       description: 'People and organisations across your documents, and the values that disagree.',
       category: 'Entities',
     },
-    stats: { people: count('Person'), organisations: count('Organisation'), documents: ordered.length,
-      fields: count('Field'), mismatches: edges.filter(e => e.kind === 'mismatch').length },
+    stats: {
+      people: count('Person'),
+      organisations: count('Organisation'),
+      documents: ordered.length,
+      fields: count('Field'),
+      mismatches: edges.filter(e => e.kind === 'mismatch').length,
+    },
   };
 }

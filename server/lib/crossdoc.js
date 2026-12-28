@@ -23,13 +23,27 @@ import { nameKey, similarity } from './validate.js';
 const PERSON_NAME_KEYS = ['student_name', 'recipient_name', 'applicant_name', 'holder_name'];
 const PERSON_ATTRS = [
   { attr: 'dob', key: 'date_of_birth', label: 'Date of birth', kind: 'date', strong: 'error', weak: 'warning' },
-  { attr: 'father', key: 'father_or_guardian_name', label: "Father's / guardian's name", kind: 'name', strong: 'warning', weak: 'info' },
+  {
+    attr: 'father',
+    key: 'father_or_guardian_name',
+    label: "Father's / guardian's name",
+    kind: 'name',
+    strong: 'warning',
+    weak: 'info',
+  },
   { attr: 'mother', key: 'mother_name', label: "Mother's name", kind: 'name', strong: 'warning', weak: 'info' },
   { attr: 'gender', key: 'gender', label: 'Gender', kind: 'enum', strong: 'warning', weak: 'info' },
 ];
 // Fields that identify a person across documents.
 const PERSON_ID_KEYS = new Set(['roll_number', 'enrollment_number', 'id_number', 'email', 'phone']);
-const ID_LABELS = { roll_number: 'Roll no.', enrollment_number: 'Enrollment no.', id_number: 'ID no.', email: 'Email', phone: 'Phone', pan: 'PAN' };
+const ID_LABELS = {
+  roll_number: 'Roll no.',
+  enrollment_number: 'Enrollment no.',
+  id_number: 'ID no.',
+  email: 'Email',
+  phone: 'Phone',
+  pan: 'PAN',
+};
 
 export const CROSS_RULES = [
   ['cross.dob_mismatch', 'The same person has different dates of birth in two documents.'],
@@ -149,16 +163,23 @@ function personIssues(records) {
         const strong = sharedIds.length > 0;
         // Names: a variant spelling, or (with a shared id) a different person altogether.
         if (A.nameKey !== B.nameKey) {
-          const close = A.nameKey.split(' ').length === B.nameKey.split(' ').length && similarity(A.nameKey, B.nameKey) >= 0.8;
+          const close =
+            A.nameKey.split(' ').length === B.nameKey.split(' ').length && similarity(A.nameKey, B.nameKey) >= 0.8;
           if (close) {
-            out.push({ rule: 'cross.name_variant', severity: 'warning', message:
-              `The same person's name is spelt ${shown(A.nameField.value)} in ${docInfo(A.doc).title} but ${shown(B.nameField.value)} in ${docInfo(B.doc).title}.`,
-              refs: [ref(A.doc, A.nameField), ref(B.doc, B.nameField)] });
+            out.push({
+              rule: 'cross.name_variant',
+              severity: 'warning',
+              message: `The same person's name is spelt ${shown(A.nameField.value)} in ${docInfo(A.doc).title} but ${shown(B.nameField.value)} in ${docInfo(B.doc).title}.`,
+              refs: [ref(A.doc, A.nameField), ref(B.doc, B.nameField)],
+            });
           } else if (strong) {
             const id = sharedIds[0];
-            out.push({ rule: 'cross.id_conflict', severity: 'error', message:
-              `${id.label} ${id.field.value} belongs to ${shown(A.nameField.value)} in ${docInfo(A.doc).title} but to ${shown(B.nameField.value)} in ${docInfo(B.doc).title}.`,
-              refs: [ref(A.doc, id.field), ref(B.doc, B.ids.find(y => y.key === id.key).field)] });
+            out.push({
+              rule: 'cross.id_conflict',
+              severity: 'error',
+              message: `${id.label} ${id.field.value} belongs to ${shown(A.nameField.value)} in ${docInfo(A.doc).title} but to ${shown(B.nameField.value)} in ${docInfo(B.doc).title}.`,
+              refs: [ref(A.doc, id.field), ref(B.doc, B.ids.find(y => y.key === id.key).field)],
+            });
             continue; // different people: their attributes are not comparable
           }
         }
@@ -166,10 +187,15 @@ function personIssues(records) {
           const fa = A.attrs[spec.attr];
           const fb = B.attrs[spec.attr];
           if (!fa || !fb || sameValue(spec.kind, fa, fb)) continue;
-          const how = strong ? `(both documents have ${sharedIds[0].label} ${sharedIds[0].field.value})` : '(matched by name only; they may be two different people)';
-          out.push({ rule: `cross.${spec.attr}_mismatch`, severity: strong ? spec.strong : spec.weak, message:
-            `${spec.label} of ${A.nameField.value} differs: ${shown(fa.value)} in ${docInfo(A.doc).title} but ${shown(fb.value)} in ${docInfo(B.doc).title} ${how}.`,
-            refs: [ref(A.doc, fa), ref(B.doc, fb)] });
+          const how = strong
+            ? `(both documents have ${sharedIds[0].label} ${sharedIds[0].field.value})`
+            : '(matched by name only; they may be two different people)';
+          out.push({
+            rule: `cross.${spec.attr}_mismatch`,
+            severity: strong ? spec.strong : spec.weak,
+            message: `${spec.label} of ${A.nameField.value} differs: ${shown(fa.value)} in ${docInfo(A.doc).title} but ${shown(fb.value)} in ${docInfo(B.doc).title} ${how}.`,
+            refs: [ref(A.doc, fa), ref(B.doc, fb)],
+          });
         }
       }
     }
@@ -188,7 +214,10 @@ function organisationIssues(docs) {
   // One GSTIN, two different business names.
   const byGstin = new Map();
   for (const doc of invoices) {
-    for (const [g, n] of [['seller_gstin', 'seller_name'], ['buyer_gstin', 'buyer_name']]) {
+    for (const [g, n] of [
+      ['seller_gstin', 'seller_name'],
+      ['buyer_gstin', 'buyer_name'],
+    ]) {
       const gf = field(doc, g);
       const nf = field(doc, n);
       if (!gf || !nf) continue;
@@ -203,9 +232,12 @@ function organisationIssues(docs) {
         const A = list[a];
         const B = list[b];
         if (A.doc === B.doc || similarity(nameKey(A.nf.value), nameKey(B.nf.value)) >= 0.8) continue;
-        out.push({ rule: 'cross.gstin_name_conflict', severity: 'warning', message:
-          `GSTIN ${gstin} is ${shown(A.nf.value)} in ${docInfo(A.doc).title} but ${shown(B.nf.value)} in ${docInfo(B.doc).title}.`,
-          refs: [ref(A.doc, A.nf), ref(B.doc, B.nf)] });
+        out.push({
+          rule: 'cross.gstin_name_conflict',
+          severity: 'warning',
+          message: `GSTIN ${gstin} is ${shown(A.nf.value)} in ${docInfo(A.doc).title} but ${shown(B.nf.value)} in ${docInfo(B.doc).title}.`,
+          refs: [ref(A.doc, A.nf), ref(B.doc, B.nf)],
+        });
       }
     }
   }
@@ -216,7 +248,9 @@ function organisationIssues(docs) {
     const num = field(doc, 'invoice_number');
     if (!num) continue;
     const seller = field(doc, 'seller_gstin');
-    const sellerKey = seller ? compactId(seller.normalizedValue ?? seller.value) : nameKey(field(doc, 'seller_name')?.value || '');
+    const sellerKey = seller
+      ? compactId(seller.normalizedValue ?? seller.value)
+      : nameKey(field(doc, 'seller_name')?.value || '');
     const key = `${sellerKey}|${compactId(num.value)}`;
     if (!byInvoice.has(key)) byInvoice.set(key, []);
     byInvoice.get(key).push({ doc, num });
@@ -232,13 +266,19 @@ function organisationIssues(docs) {
         const tb = field(B.doc, 'total_amount');
         const [va, vb] = [amountOf(ta), amountOf(tb)];
         if (va != null && vb != null && Math.abs(va - vb) > 0.5) {
-          out.push({ rule: 'cross.invoice_conflict', severity: 'error', message:
-            `Invoice ${A.num.value} from ${seller} appears in two documents with different totals: ${rupees(va)} in ${docInfo(A.doc).filename} but ${rupees(vb)} in ${docInfo(B.doc).filename}.`,
-            refs: [ref(A.doc, ta), ref(B.doc, tb)] });
+          out.push({
+            rule: 'cross.invoice_conflict',
+            severity: 'error',
+            message: `Invoice ${A.num.value} from ${seller} appears in two documents with different totals: ${rupees(va)} in ${docInfo(A.doc).filename} but ${rupees(vb)} in ${docInfo(B.doc).filename}.`,
+            refs: [ref(A.doc, ta), ref(B.doc, tb)],
+          });
         } else {
-          out.push({ rule: 'cross.invoice_duplicate', severity: 'warning', message:
-            `Invoice ${A.num.value} from ${seller} appears in two documents (${docInfo(A.doc).filename} and ${docInfo(B.doc).filename}); it may have been submitted twice.`,
-            refs: [ref(A.doc, A.num), ref(B.doc, B.num)] });
+          out.push({
+            rule: 'cross.invoice_duplicate',
+            severity: 'warning',
+            message: `Invoice ${A.num.value} from ${seller} appears in two documents (${docInfo(A.doc).filename} and ${docInfo(B.doc).filename}); it may have been submitted twice.`,
+            refs: [ref(A.doc, A.num), ref(B.doc, B.num)],
+          });
         }
       }
     }

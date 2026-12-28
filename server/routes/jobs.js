@@ -2,7 +2,15 @@ import express from 'express';
 import { sanitizeQuality } from '../lib/quality.js';
 import multer from 'multer';
 import { detectFileType, precheckUpload } from '../lib/files.js';
-import { createUploadTarget, maxDirectUploadBytes, maxUploadBytes, newObjectPath, putObject, storageDriver, supabaseConfigured } from '../lib/storage.js';
+import {
+  createUploadTarget,
+  maxDirectUploadBytes,
+  maxUploadBytes,
+  newObjectPath,
+  putObject,
+  storageDriver,
+  supabaseConfigured,
+} from '../lib/storage.js';
 import { MAX_JOB_ITEMS, createExtractionJob, getJob, processJobItem, toJobResponse } from '../lib/jobs.js';
 import { guestIdOf, ownerKey, requireOwner } from '../lib/owner.js';
 import { requireAuth } from '../lib/auth.js';
@@ -10,8 +18,16 @@ import { claimGuestDocuments } from '../lib/db.js';
 import { rateLimit } from '../lib/rateLimit.js';
 
 const router = express.Router();
-const uploadLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 80, message: 'Upload limit reached. Please try again in a few minutes.' });
-const jobLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 40, message: 'Upload limit reached. Please try again in a few minutes.' });
+const uploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 80,
+  message: 'Upload limit reached. Please try again in a few minutes.',
+});
+const jobLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 40,
+  message: 'Upload limit reached. Please try again in a few minutes.',
+});
 function directUpload(req, res, next) {
   const maxBytes = maxDirectUploadBytes();
   multer({
@@ -47,8 +63,13 @@ router.post('/uploads/sign', requireOwner, uploadLimiter, async (req, res) => {
   } catch (err) {
     return bad(res, err.message);
   }
-  if (Number(size) > maxUploadBytes()) return bad(res, `"${filename}" is too large. Maximum size is ${mb(maxUploadBytes())}.`, 413);
-  const target = await createUploadTarget({ ownerPrefix: ownerKey(req.owner), filename: String(filename), mimeType: String(mimeType) });
+  if (Number(size) > maxUploadBytes())
+    return bad(res, `"${filename}" is too large. Maximum size is ${mb(maxUploadBytes())}.`, 413);
+  const target = await createUploadTarget({
+    ownerPrefix: ownerKey(req.owner),
+    filename: String(filename),
+    mimeType: String(mimeType),
+  });
   res.json({ success: true, ...target });
 });
 
@@ -66,10 +87,19 @@ router.post('/uploads', requireOwner, uploadLimiter, directUpload, async (req, r
   // rather than leaving a duplicate. Other owners' objects remain inaccessible.
   const prefix = `uploads/${ownerKey(req.owner)}/`;
   const existingPath = String(req.body?.path || '');
-  if (existingPath && (!existingPath.startsWith(prefix) || existingPath.includes('..') || !/^[\w.-]+$/.test(existingPath.slice(prefix.length)))) {
+  if (
+    existingPath &&
+    (!existingPath.startsWith(prefix) ||
+      existingPath.includes('..') ||
+      !/^[\w.-]+$/.test(existingPath.slice(prefix.length)))
+  ) {
     return bad(res, 'Unknown upload. Please upload the file again.', 403);
   }
-  const ref = await putObject(existingPath || newObjectPath(ownerKey(req.owner), req.file.originalname), req.file.buffer, type.mimeType);
+  const ref = await putObject(
+    existingPath || newObjectPath(ownerKey(req.owner), req.file.originalname),
+    req.file.buffer,
+    type.mimeType,
+  );
   res.json({ success: true, ...ref });
 });
 
@@ -87,7 +117,8 @@ router.post('/jobs', requireOwner, jobLimiter, async (req, res) => {
   for (const i of items) {
     const path = String(i?.path || '');
     // Only files this owner uploaded can be processed.
-    if (!path.startsWith(prefix) || path.includes('..')) return bad(res, 'Unknown upload. Please upload the file again.', 403);
+    if (!path.startsWith(prefix) || path.includes('..'))
+      return bad(res, 'Unknown upload. Please upload the file again.', 403);
     clean.push({
       path,
       driver,

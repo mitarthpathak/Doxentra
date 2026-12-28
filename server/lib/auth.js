@@ -48,7 +48,7 @@ export async function verifyPassword(password, stored) {
 let decoyHash;
 export async function checkPassword(user, password) {
   decoyHash ??= hashPassword(crypto.randomBytes(16).toString('hex'));
-  const matches = await verifyPassword(password, user?.passwordHash || await decoyHash);
+  const matches = await verifyPassword(password, user?.passwordHash || (await decoyHash));
   return Boolean(user) && matches;
 }
 
@@ -56,7 +56,9 @@ const b64url = buf => Buffer.from(buf).toString('base64url');
 const sign = data => crypto.createHmac('sha256', secret()).update(data).digest('base64url');
 
 export function createToken(user) {
-  const payload = b64url(JSON.stringify({ sub: String(user._id), v: user.tokenVersion || 0, exp: Date.now() + TOKEN_TTL_MS }));
+  const payload = b64url(
+    JSON.stringify({ sub: String(user._id), v: user.tokenVersion || 0, exp: Date.now() + TOKEN_TTL_MS }),
+  );
   return `${payload}.${sign(payload)}`;
 }
 
@@ -110,8 +112,11 @@ export async function optionalAuth(req, _res, next) {
   next();
 }
 
-export const accountUnavailable = res => res.set('Retry-After', '30').status(503)
-  .json({ success: false, error: 'Your account cannot be reached right now. Please try again in a moment.' });
+export const accountUnavailable = res =>
+  res
+    .set('Retry-After', '30')
+    .status(503)
+    .json({ success: false, error: 'Your account cannot be reached right now. Please try again in a moment.' });
 
 export function requireAuth(req, res, next) {
   if (!req.user && req.accountUnavailable) return accountUnavailable(res);

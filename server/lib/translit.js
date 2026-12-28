@@ -13,21 +13,80 @@
  */
 
 const VOWELS = {
-  'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o', 'ऍ': 'e',
+  अ: 'a',
+  आ: 'a',
+  इ: 'i',
+  ई: 'i',
+  उ: 'u',
+  ऊ: 'u',
+  ऋ: 'ri',
+  ए: 'e',
+  ऐ: 'ai',
+  ओ: 'o',
+  औ: 'au',
+  ऑ: 'o',
+  ऍ: 'e',
 };
 const MATRAS = {
-  'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e',
+  'ा': 'a',
+  'ि': 'i',
+  'ी': 'i',
+  'ु': 'u',
+  'ू': 'u',
+  'ृ': 'ri',
+  'े': 'e',
+  'ै': 'ai',
+  'ो': 'o',
+  'ौ': 'au',
+  'ॉ': 'o',
+  'ॅ': 'e',
 };
 const CONSONANTS = {
-  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
-  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
-  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v',
-  'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+  क: 'k',
+  ख: 'kh',
+  ग: 'g',
+  घ: 'gh',
+  ङ: 'n',
+  च: 'ch',
+  छ: 'chh',
+  ज: 'j',
+  झ: 'jh',
+  ञ: 'n',
+  ट: 't',
+  ठ: 'th',
+  ड: 'd',
+  ढ: 'dh',
+  ण: 'n',
+  त: 't',
+  थ: 'th',
+  द: 'd',
+  ध: 'dh',
+  न: 'n',
+  प: 'p',
+  फ: 'ph',
+  ब: 'b',
+  भ: 'bh',
+  म: 'm',
+  य: 'y',
+  र: 'r',
+  ल: 'l',
+  व: 'v',
+  श: 'sh',
+  ष: 'sh',
+  स: 's',
+  ह: 'h',
   // Precomposed nukta letters.
-  'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'r', 'ढ़': 'rh', 'फ़': 'f', 'य़': 'y',
+  क़: 'q',
+  ख़: 'kh',
+  ग़: 'gh',
+  ज़: 'z',
+  ड़: 'r',
+  ढ़: 'rh',
+  फ़: 'f',
+  य़: 'y',
 };
 // A consonant followed by the nukta sign (decomposed form).
-const NUKTA_FORMS = { 'क': 'q', 'ख': 'kh', 'ग': 'gh', 'ज': 'z', 'ड': 'r', 'ढ': 'rh', 'फ': 'f', 'य': 'y' };
+const NUKTA_FORMS = { क: 'q', ख: 'kh', ग: 'gh', ज: 'z', ड: 'r', ढ: 'rh', फ: 'f', य: 'y' };
 const NUKTA = '़';
 const VIRAMA = '्';
 const LABIALS = new Set(['प', 'फ', 'ब', 'भ', 'म']);
@@ -105,9 +164,18 @@ export function transliterate(text, { capitalize = false } = {}) {
  * (schwa is written or not): suchna, soochana, suchana → sucn.
  */
 export function phoneticKey(token) {
-  let s = (hasDevanagari(token) ? transliterate(token) : String(token)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  s = s.replace(/[^a-z0-9]/g, '')
-    .replace(/ee|ii/g, 'i').replace(/oo|uu/g, 'u').replace(/w/g, 'v').replace(/z/g, 'j').replace(/q/g, 'k').replace(/f/g, 'p')
+  let s = (hasDevanagari(token) ? transliterate(token) : String(token))
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+  s = s
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/ee|ii/g, 'i')
+    .replace(/oo|uu/g, 'u')
+    .replace(/w/g, 'v')
+    .replace(/z/g, 'j')
+    .replace(/q/g, 'k')
+    .replace(/f/g, 'p')
     .replace(/([bcdgjkpstr])h+/g, '$1')
     .replace(/(.)\1+/g, '$1');
   return s.length > 1 ? s[0] + s.slice(1).replace(/a/g, '') : s;
@@ -115,17 +183,58 @@ export function phoneticKey(token) {
 
 // Words common on Indian documents, Hindi ↔ English (single words only).
 const GLOSSARY = [
-  ['सूचना', 'notice'], ['परीक्षा', 'examination', 'exam'], ['वार्षिक', 'annual'], ['कार्यक्रम', 'schedule', 'programme', 'program'],
-  ['विषय', 'subject'], ['दिनांक', 'date'], ['तिथि', 'date'], ['नाम', 'name'], ['पिता', 'father'], ['माता', 'mother'],
-  ['जन्म', 'birth'], ['पता', 'address'], ['विद्यालय', 'school'], ['स्कूल', 'school'], ['महाविद्यालय', 'college'],
-  ['विश्वविद्यालय', 'university'], ['छात्र', 'student'], ['छात्रों', 'students'], ['कक्षा', 'class'], ['अंक', 'marks'],
-  ['कुल', 'total'], ['प्रतिशत', 'percentage'], ['परिणाम', 'result'], ['उत्तीर्ण', 'pass', 'passed'], ['अनुत्तीर्ण', 'fail', 'failed'],
-  ['प्रमाण', 'certificate'], ['प्रमाणपत्र', 'certificate'], ['प्रधानाचार्य', 'principal'], ['शुल्क', 'fee', 'fees'],
-  ['प्रवेश', 'admission', 'admit'], ['आवेदन', 'application'], ['आवेदक', 'applicant'], ['पंजीकरण', 'registration'],
-  ['क्रमांक', 'number'], ['संख्या', 'number'], ['राशि', 'amount'], ['बीजक', 'invoice'], ['चालान', 'challan', 'invoice'],
-  ['कर', 'tax'], ['रुपये', 'rupees'], ['हस्ताक्षर', 'signature'], ['अभिभावक', 'guardian', 'parent'], ['अभिभावकों', 'parents'],
-  ['प्रवेशपत्र', 'admit'], ['सत्र', 'session'], ['रिपोर्ट', 'report'], ['निरीक्षण', 'inspection'], ['आदेश', 'order'],
-  ['परिपत्र', 'circular'], ['पुरुष', 'male'], ['महिला', 'female'], ['लिंग', 'gender'],
+  ['सूचना', 'notice'],
+  ['परीक्षा', 'examination', 'exam'],
+  ['वार्षिक', 'annual'],
+  ['कार्यक्रम', 'schedule', 'programme', 'program'],
+  ['विषय', 'subject'],
+  ['दिनांक', 'date'],
+  ['तिथि', 'date'],
+  ['नाम', 'name'],
+  ['पिता', 'father'],
+  ['माता', 'mother'],
+  ['जन्म', 'birth'],
+  ['पता', 'address'],
+  ['विद्यालय', 'school'],
+  ['स्कूल', 'school'],
+  ['महाविद्यालय', 'college'],
+  ['विश्वविद्यालय', 'university'],
+  ['छात्र', 'student'],
+  ['छात्रों', 'students'],
+  ['कक्षा', 'class'],
+  ['अंक', 'marks'],
+  ['कुल', 'total'],
+  ['प्रतिशत', 'percentage'],
+  ['परिणाम', 'result'],
+  ['उत्तीर्ण', 'pass', 'passed'],
+  ['अनुत्तीर्ण', 'fail', 'failed'],
+  ['प्रमाण', 'certificate'],
+  ['प्रमाणपत्र', 'certificate'],
+  ['प्रधानाचार्य', 'principal'],
+  ['शुल्क', 'fee', 'fees'],
+  ['प्रवेश', 'admission', 'admit'],
+  ['आवेदन', 'application'],
+  ['आवेदक', 'applicant'],
+  ['पंजीकरण', 'registration'],
+  ['क्रमांक', 'number'],
+  ['संख्या', 'number'],
+  ['राशि', 'amount'],
+  ['बीजक', 'invoice'],
+  ['चालान', 'challan', 'invoice'],
+  ['कर', 'tax'],
+  ['रुपये', 'rupees'],
+  ['हस्ताक्षर', 'signature'],
+  ['अभिभावक', 'guardian', 'parent'],
+  ['अभिभावकों', 'parents'],
+  ['प्रवेशपत्र', 'admit'],
+  ['सत्र', 'session'],
+  ['रिपोर्ट', 'report'],
+  ['निरीक्षण', 'inspection'],
+  ['आदेश', 'order'],
+  ['परिपत्र', 'circular'],
+  ['पुरुष', 'male'],
+  ['महिला', 'female'],
+  ['लिंग', 'gender'],
 ];
 const TRANSLATIONS = new Map();
 for (const [hi, ...en] of GLOSSARY) {

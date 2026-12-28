@@ -10,10 +10,19 @@ import { launchOptions } from './lib/browser.mjs';
 const WEB = process.env.WEB_URL || process.env.DOXENTRA_UI_URL || 'http://localhost:5173';
 const SHOTS = process.env.DOXENTRA_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const sample = name => ({ name, mimeType: /\.jpe?g$/.test(name) ? 'image/jpeg' : 'application/pdf', buffer: readFileSync(new URL(`../samples/${name}`, import.meta.url)) });
+const sample = name => ({
+  name,
+  mimeType: /\.jpe?g$/.test(name) ? 'image/jpeg' : 'application/pdf',
+  buffer: readFileSync(new URL(`../samples/${name}`, import.meta.url)),
+});
 
 const browser = await chromium.launch(launchOptions());
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'light' });
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  colorScheme: 'light',
+});
 const page = await context.newPage();
 page.setDefaultTimeout(20_000);
 const problems = [];
@@ -52,14 +61,20 @@ async function touch(steps) {
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
-const swipe = (from, to, steps = 10) => touch(Array.from({ length: steps + 1 }, (_, i) => [[from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps]]));
+const swipe = (from, to, steps = 10) =>
+  touch(
+    Array.from({ length: steps + 1 }, (_, i) => [
+      [from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps],
+    ]),
+  );
 
 try {
   // Home, and the app can be installed.
   await page.goto(WEB);
   await page.getByTestId('phone-hero').waitFor();
   const manifest = await (await page.request.get(`${WEB}/manifest.webmanifest`)).json();
-  for (const icon of manifest.icons) assert.match((await page.request.get(`${WEB}${icon.src}`)).headers()['content-type'], /image\/png/);
+  for (const icon of manifest.icons)
+    assert.match((await page.request.get(`${WEB}${icon.src}`)).headers()['content-type'], /image\/png/);
   await fits('home');
   const start = await page.getByTestId('phone-hero').getByRole('button', { name: 'Scan a document' }).boundingBox();
   const bar = await tabs.boundingBox();
@@ -90,11 +105,17 @@ try {
   await page.getByTestId('phone-hero').getByRole('button', { name: 'Scan a document' }).tap();
   await fits('scan');
   assert.equal(await page.getByTestId('camera-input').getAttribute('capture'), 'environment');
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Take a photo' }).tap()]);
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Take a photo' }).tap(),
+  ]);
   assert.equal(chooser.isMultiple(), false);
   await chooser.setFiles({ name: 'IMG_1.HEIC', mimeType: 'image/heic', buffer: Buffer.from('x') });
   await page.getByRole('alert').getByText(/HEIC/).waitFor();
-  const [files] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose files' }).tap()]);
+  const [files] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Choose files' }).tap(),
+  ]);
   await files.setFiles(['b-invoice-total-mismatch.pdf', 'a-invoice-digital.pdf'].map(sample));
   await page.getByTestId('document-screen').waitFor({ timeout: 90_000 });
   await fits('document');
@@ -119,23 +140,37 @@ try {
   await page.waitForTimeout(1200);
   const box = await canvas.boundingBox();
   const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-  const view = () => page.getByTestId('graph-pan-layer').evaluate(el => {
-    const pan = new DOMMatrix(getComputedStyle(el).transform);
-    return { x: pan.m41, y: pan.m42, scale: new DOMMatrix(getComputedStyle(el.firstElementChild).transform).a };
-  });
+  const view = () =>
+    page.getByTestId('graph-pan-layer').evaluate(el => {
+      const pan = new DOMMatrix(getComputedStyle(el).transform);
+      return { x: pan.m41, y: pan.m42, scale: new DOMMatrix(getComputedStyle(el.firstElementChild).transform).a };
+    });
   const before = await view();
   const point = [cx + 60, cy - 40];
-  await touch(Array.from({ length: 13 }, (_, i) => [[point[0] - 30 - i * 5, point[1]], [point[0] + 30 + i * 5, point[1]]]));
+  await touch(
+    Array.from({ length: 13 }, (_, i) => [
+      [point[0] - 30 - i * 5, point[1]],
+      [point[0] + 30 + i * 5, point[1]],
+    ]),
+  );
   await page.waitForTimeout(500);
   const after = await view();
-  assert.ok(after.scale > before.scale * 2.5 && after.scale < before.scale * 3.5, `pinching zooms (${before.scale} to ${after.scale})`);
+  assert.ok(
+    after.scale > before.scale * 2.5 && after.scale < before.scale * 3.5,
+    `pinching zooms (${before.scale} to ${after.scale})`,
+  );
   const under = v => [(60 - v.x) / v.scale, (-40 - v.y) / v.scale];
-  under(before).forEach((v, i) => assert.ok(Math.abs(v - under(after)[i]) < 4, 'the point between the fingers stays put'));
+  under(before).forEach((v, i) =>
+    assert.ok(Math.abs(v - under(after)[i]) < 4, 'the point between the fingers stays put'),
+  );
   assert.equal(await sheet.count(), 0, 'pinching opens nothing');
   await swipe([box.x + 60, box.y + 90], [box.x + 160, box.y + 170]);
   await page.waitForTimeout(300);
   const moved = await view();
-  assert.ok(Math.abs(moved.x - after.x - 100) < 12 && Math.abs(moved.y - after.y - 80) < 12, 'one finger still drags after a pinch');
+  assert.ok(
+    Math.abs(moved.x - after.x - 100) < 12 && Math.abs(moved.y - after.y - 80) < 12,
+    'one finger still drags after a pinch',
+  );
   await page.getByRole('button', { name: 'Fit to screen' }).tap();
   await page.waitForTimeout(700);
   await fits('graph');
@@ -187,7 +222,9 @@ try {
   await page.locator('header nav button', { hasText: 'Packets' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'More', exact: true }).count(), 0);
   assert.deepEqual(problems, []);
-  console.log('PASS: phone home, install files, tab bar, sheets, camera, document tabs, pinch and drag, ask, settings, 320 to 430 px, desktop switch.');
+  console.log(
+    'PASS: phone home, install files, tab bar, sheets, camera, document tabs, pinch and drag, ask, settings, 320 to 430 px, desktop switch.',
+  );
 } catch (err) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/failure.png` });
   console.error('Page problems:', problems);

@@ -19,7 +19,8 @@ export async function loadChromium() {
  */
 export function launchOptions(extra = {}) {
   const windowsChrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const executablePath = process.env.DOXENTRA_BROWSER_EXECUTABLE || (existsSync(windowsChrome) ? windowsChrome : undefined);
+  const executablePath =
+    process.env.DOXENTRA_BROWSER_EXECUTABLE || (existsSync(windowsChrome) ? windowsChrome : undefined);
   return { headless: true, ...(executablePath ? { executablePath } : {}), ...extra };
 }
 
@@ -31,13 +32,15 @@ export function launchOptions(extra = {}) {
 export function watchPage(page, label = () => '', expected = []) {
   const problems = [];
   page.on('console', m => {
-    if (m.type() === 'error' && !expected.some(re => re.test(m.text()))) problems.push(`[console] ${label()} ${m.text()}`);
+    if (m.type() === 'error' && !expected.some(re => re.test(m.text())))
+      problems.push(`[console] ${label()} ${m.text()}`);
   });
   page.on('pageerror', e => problems.push(`[pageerror] ${label()} ${e.message}`));
   page.on('requestfailed', r => {
     const url = r.url();
     // Fonts are optional (offline sandboxes block Google Fonts).
-    if (!/fonts\.(googleapis|gstatic)\.com/.test(url)) problems.push(`[requestfailed] ${label()} ${url} ${r.failure()?.errorText}`);
+    if (!/fonts\.(googleapis|gstatic)\.com/.test(url))
+      problems.push(`[requestfailed] ${label()} ${url} ${r.failure()?.errorText}`);
   });
   page.on('response', r => {
     if (r.status() >= 500) problems.push(`[http ${r.status()}] ${label()} ${r.url()}`);

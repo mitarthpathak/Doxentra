@@ -25,10 +25,14 @@ export function resolveDoh(hostname, family) {
           if (res.statusCode !== 200) throw new Error('DNS-over-HTTPS request failed');
           const data = JSON.parse(body);
           if (data.Status !== 0) throw new Error('DNS-over-HTTPS lookup failed');
-          const addresses = (data.Answer || []).filter(a => a.type === type && isIP(a.data) === family).map(a => a.data);
+          const addresses = (data.Answer || [])
+            .filter(a => a.type === type && isIP(a.data) === family)
+            .map(a => a.data);
           if (!addresses.length) throw new Error('No DNS addresses');
           resolve(addresses);
-        } catch (err) { reject(err); }
+        } catch (err) {
+          reject(err);
+        }
       });
     });
     const timer = setTimeout(() => req.destroy(new Error('DNS-over-HTTPS timeout')), 2500);
@@ -44,19 +48,26 @@ export function createLookup({ systemLookup = dns.lookup, resolver, doh = resolv
     resolver.setServers(DNS_SERVERS);
   }
   return function lookup(hostname, options, callback) {
-    if (typeof options === 'function') { callback = options; options = {}; }
+    if (typeof options === 'function') {
+      callback = options;
+      options = {};
+    }
     const opts = typeof options === 'number' ? { family: options } : options || {};
     systemLookup(hostname, opts, (error, address, family) => {
       if (!error) return callback(null, address, family);
       const families = opts.family === 4 || opts.family === 6 ? [opts.family] : [4, 6];
       const resolveFamily = async f => {
         let addresses;
-        try { addresses = await resolver[f === 4 ? 'resolve4' : 'resolve6'](hostname); } catch { /* DoH below */ }
+        try {
+          addresses = await resolver[f === 4 ? 'resolve4' : 'resolve6'](hostname);
+        } catch {
+          /* DoH below */
+        }
         if (!addresses?.length) addresses = await doh(hostname, f);
         return addresses.filter(a => isIP(a) === f).map(a => ({ address: a, family: f }));
       };
       Promise.allSettled(families.map(resolveFamily)).then(results => {
-        const addresses = results.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+        const addresses = results.flatMap(r => (r.status === 'fulfilled' ? r.value : []));
         if (!addresses.length) return callback(error);
         if (opts.order === 'ipv6first') addresses.sort((a, b) => b.family - a.family);
         if (opts.all) callback(null, addresses);

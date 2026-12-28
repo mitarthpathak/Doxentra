@@ -19,7 +19,14 @@
  *                  issuesBefore, issuesAfter, overallBefore, overallAfter }.
  * Pure functions; routes/review.js stores the result.
  */
-import { HALLUCINATION_CAP, OCR_CAP, WEIGHTS, confidenceBand, overallConfidence, validationScore } from './confidence.js';
+import {
+  HALLUCINATION_CAP,
+  OCR_CAP,
+  WEIGHTS,
+  confidenceBand,
+  overallConfidence,
+  validationScore,
+} from './confidence.js';
 import { QUALITY_CAP } from './quality.js';
 import { cleanValue, normalizeValue } from './normalize.js';
 import { getDocType } from './schemas.js';
@@ -48,9 +55,13 @@ function rescore(field, issues) {
   if (d.capped?.includes('image_quality')) c = Math.min(c, QUALITY_CAP);
   if (d.capped?.includes('unverified')) c = Math.min(c, HALLUCINATION_CAP);
   const confidence = round2(c);
-  return { ...field, confidence: field.ocr ? field.ocr.confidence : confidence,
+  return {
+    ...field,
+    confidence: field.ocr ? field.ocr.confidence : confidence,
     confidenceBand: confidenceBand(field.ocr ? field.ocr.confidence : confidence),
-    ...(field.ocr ? { extractionConfidence: confidence } : {}), confidenceDetail: { ...d, validation: round2(validation) } };
+    ...(field.ocr ? { extractionConfidence: confidence } : {}),
+    confidenceDetail: { ...d, validation: round2(validation) },
+  };
 }
 
 const isReviewed = f => f.review && f.review.status !== 'reset';
@@ -59,12 +70,21 @@ const isReviewed = f => f.review && f.review.status !== 'reset';
 export function revalidate(extraction, { now = new Date() } = {}) {
   const textByPage = extraction.rawTextByPage || [];
   // Image-quality issues come from the upload, not from the values: they stay.
-  const ruleIssues = [...validateExtraction(ocrValidationInput(extraction), { now, textByPage }), ...(extraction.issues || []).filter(i => i.type === 'quality')];
-  const fields = extraction.fields.map(f => (isReviewed(f)
-    ? { ...f, confidence: f.value == null ? 0 : 1, confidenceBand: f.value == null ? 'low' : 'high' }
-    : rescore(f, ruleIssues)));
+  const ruleIssues = [
+    ...validateExtraction(ocrValidationInput(extraction), { now, textByPage }),
+    ...(extraction.issues || []).filter(i => i.type === 'quality'),
+  ];
+  const fields = extraction.fields.map(f =>
+    isReviewed(f)
+      ? { ...f, confidence: f.value == null ? 0 : 1, confidenceBand: f.value == null ? 'low' : 'high' }
+      : rescore(f, ruleIssues),
+  );
   const validated = validateOcrFields({ ...extraction, fields }, ruleIssues);
-  const issues = sortIssues([...ruleIssues, ...ocrValidationIssues(validated.fields, ruleIssues), ...lowConfidenceIssues(validated.fields)]);
+  const issues = sortIssues([
+    ...ruleIssues,
+    ...ocrValidationIssues(validated.fields, ruleIssues),
+    ...lowConfidenceIssues(validated.fields),
+  ]);
   return { ...validated, issues, overallConfidence: overallConfidence(validated.fields, issues) };
 }
 
@@ -115,24 +135,39 @@ export function reviewField(extraction, fieldKey, { action, value, note } = {}, 
   const at = now.toISOString();
   const cleanNote = note == null ? null : String(note).trim().slice(0, MAX_NOTE) || null;
   // The AI's own answer, kept on the first change so it can be restored.
-  const original = field.review?.original ?? { value: field.value, normalizedValue: field.normalizedValue, confidence: field.confidence,
-    confidenceBand: field.confidenceBand, page: field.page, sourceQuote: field.sourceQuote,
-    ...(field.box ? { box: field.box } : {}), ...(field.status ? { status: field.status, ocr: structuredClone(field.ocr), steps_applied: [...(field.steps_applied || [])] } : {}) };
+  const original = field.review?.original ?? {
+    value: field.value,
+    normalizedValue: field.normalizedValue,
+    confidence: field.confidence,
+    confidenceBand: field.confidenceBand,
+    page: field.page,
+    sourceQuote: field.sourceQuote,
+    ...(field.box ? { box: field.box } : {}),
+    ...(field.status
+      ? { status: field.status, ocr: structuredClone(field.ocr), steps_applied: [...(field.steps_applied || [])] }
+      : {}),
+  };
 
   let next;
   if (action === 'confirm') {
     if (field.value == null) throw fail(400, 'There is no value to confirm; correct it instead.');
     next = { ...field, review: { status: 'confirmed', by, at, original } };
   } else if (action === 'correct') {
-    if (value !== null && typeof value !== 'string') throw fail(400, 'Send the corrected value as text (or null when it is not in the document).');
+    if (value !== null && typeof value !== 'string')
+      throw fail(400, 'Send the corrected value as text (or null when it is not in the document).');
     const v = value === null ? null : cleanValue(value, MAX_VALUE);
-    if (v === field.value && field.status !== 'needs_review') throw fail(400, 'The value is unchanged; confirm it instead.');
+    if (v === field.value && field.status !== 'needs_review')
+      throw fail(400, 'The value is unchanged; confirm it instead.');
     const def = getDocType(extraction.docType).fields.find(d => d.key === field.key) || {};
     // The quote and box located the old value; a corrected value has no machine source.
     const { box, ...rest } = field;
-    next = { ...rest, value: v, normalizedValue: normalizeValue({ ...def, ...field }, v, null),
+    next = {
+      ...rest,
+      value: v,
+      normalizedValue: normalizeValue({ ...def, ...field }, v, null),
       sourceQuote: v === original.value ? original.sourceQuote : null,
-      review: { status: 'corrected', by, at, original } };
+      review: { status: 'corrected', by, at, original },
+    };
   } else {
     if (!field.review) throw fail(400, 'This field has not been reviewed.');
     const { review, ...rest } = field;
@@ -149,8 +184,15 @@ export function reviewField(extraction, fieldKey, { action, value, note } = {}, 
   const wasApproved = extraction.review?.status === 'approved';
   after.review = reviewSummary({ ...after, review: {} });
   const audit = entry(extraction, after, {
-    at, by, action, fieldKey: field.key, label: field.label,
-    from: field.value, to: next.value, ...(cleanNote ? { note: cleanNote } : {}), ...(wasApproved ? { approvalWithdrawn: true } : {}),
+    at,
+    by,
+    action,
+    fieldKey: field.key,
+    label: field.label,
+    from: field.value,
+    to: next.value,
+    ...(cleanNote ? { note: cleanNote } : {}),
+    ...(wasApproved ? { approvalWithdrawn: true } : {}),
   });
   return { extraction: after, audit };
 }
@@ -161,10 +203,18 @@ export function reviewDocument(extraction, { action, note } = {}, { by, now = ne
   const at = now.toISOString();
   const current = reviewSummary(extraction);
   if (action === 'approve' && current.status === 'approved') throw fail(400, 'The document is already approved.');
-  if (action === 'reopen' && current.status !== 'approved') throw fail(400, 'Only an approved document can be reopened.');
-  const after = { ...extraction, review: action === 'approve'
-    ? { ...current, status: 'approved', approvedAt: at, approvedBy: by }
-    : reviewSummary({ ...extraction, review: {} }) };
+  if (action === 'reopen' && current.status !== 'approved')
+    throw fail(400, 'Only an approved document can be reopened.');
+  const after = {
+    ...extraction,
+    review:
+      action === 'approve'
+        ? { ...current, status: 'approved', approvedAt: at, approvedBy: by }
+        : reviewSummary({ ...extraction, review: {} }),
+  };
   const cleanNote = note == null ? null : String(note).trim().slice(0, MAX_NOTE) || null;
-  return { extraction: after, audit: entry(extraction, after, { at, by, action, ...(cleanNote ? { note: cleanNote } : {}) }) };
+  return {
+    extraction: after,
+    audit: entry(extraction, after, { at, by, action, ...(cleanNote ? { note: cleanNote } : {}) }),
+  };
 }

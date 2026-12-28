@@ -45,7 +45,10 @@ export function looseText(s) {
     .trim();
 }
 
-const tokens = s => looseText(s).split(' ').filter(t => t.length > 0);
+const tokens = s =>
+  looseText(s)
+    .split(' ')
+    .filter(t => t.length > 0);
 
 /** Share of `needle` tokens that occur in `haystack` (0–1). */
 function tokenCoverage(needle, haystack) {
@@ -57,7 +60,9 @@ function tokenCoverage(needle, haystack) {
 
 /** Numbers in a text, for amount/number comparisons ("Rs. 1,180.00" -> [1180]). */
 function numbersIn(s) {
-  return (asciiDigits(String(s ?? '')).match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => Number(x.replace(/,/g, ''))).filter(Number.isFinite);
+  return (asciiDigits(String(s ?? '')).match(/\d[\d,]*(?:\.\d+)?/g) || [])
+    .map(x => Number(x.replace(/,/g, '')))
+    .filter(Number.isFinite);
 }
 
 /** How well the value is supported by its quote (0–1). */
@@ -96,11 +101,13 @@ export function quoteInText(quote, page, textByPage) {
   // Tolerate small OCR / extraction differences in words, but every number
   // in the quote must really be on the page.
   const numeric = tokens(quote).filter(t => /\d/.test(t));
-  const best = Math.max(...pages.map((p, i) => {
-    const pageTokens = new Set(p.split(' '));
-    if (numeric.some(t => !pageTokens.has(t))) return 0;
-    return tokenCoverage(quote, textByPage[i]);
-  }));
+  const best = Math.max(
+    ...pages.map((p, i) => {
+      const pageTokens = new Set(p.split(' '));
+      if (numeric.some(t => !pageTokens.has(t))) return 0;
+      return tokenCoverage(quote, textByPage[i]);
+    }),
+  );
   return best >= 0.7 ? Math.round(best * 0.7 * 100) / 100 : 0;
 }
 
@@ -120,10 +127,13 @@ export function validationScore(field, issues = []) {
   if (field.value == null) return 0;
   let score = 1;
   const parsed =
-    field.type === 'date' ? field.normalizedValue != null
-    : field.type === 'amount' || field.type === 'number' ? typeof field.normalizedValue === 'number' || parseAmount(field.value) != null
-    : field.type === 'email' ? field.normalizedValue != null
-    : true;
+    field.type === 'date'
+      ? field.normalizedValue != null
+      : field.type === 'amount' || field.type === 'number'
+        ? typeof field.normalizedValue === 'number' || parseAmount(field.value) != null
+        : field.type === 'email'
+          ? field.normalizedValue != null
+          : true;
   if (!parsed || !matchesFormat(field, field.normalizedValue)) score = 0;
   for (const issue of issues) {
     if (issue.type === 'low_confidence' || !issue.fieldKeys?.includes(field.key)) continue;
@@ -140,9 +150,12 @@ export function scoreField(field, ctx) {
   const { textByPage = [], issues = [] } = ctx;
   if (field.value == null) {
     const confidence = field.ocr?.confidence ?? 0;
-    return { confidence, confidenceBand: confidenceBand(confidence),
+    return {
+      confidence,
+      confidenceBand: confidenceBand(confidence),
       ...(field.ocr ? { extractionConfidence: 0 } : {}),
-      confidenceDetail: { model: 0, verification: 0, validation: 0, source: field.ocr ? 'ocr' : null } };
+      confidenceDetail: { model: 0, verification: 0, validation: 0, source: field.ocr ? 'ocr' : null },
+    };
   }
   const model = Math.min(1, Math.max(0, Number(field.modelConfidence ?? field.confidence ?? 0.5)));
   const source = pageSource(field.page, ctx);
@@ -173,8 +186,15 @@ export function scoreField(field, ctx) {
   if (field.ocr) {
     // Agreement is a small supporting signal, never independent proof of accuracy.
     const bonus = field.agreement ? 0.03 : 0;
-    confidence = round2(Math.min(confidence + bonus, field.ocr.confidence, source === 'ocr' ? OCR_CAP : 1,
-      caps.includes('image_quality') ? QUALITY_CAP : 1, caps.includes('unverified') ? HALLUCINATION_CAP : 1));
+    confidence = round2(
+      Math.min(
+        confidence + bonus,
+        field.ocr.confidence,
+        source === 'ocr' ? OCR_CAP : 1,
+        caps.includes('image_quality') ? QUALITY_CAP : 1,
+        caps.includes('unverified') ? HALLUCINATION_CAP : 1,
+      ),
+    );
   }
   return {
     confidence: field.ocr ? field.ocr.confidence : confidence,
@@ -199,7 +219,12 @@ export function scoreField(field, ctx) {
 export function overallConfidence(fields, issues = []) {
   const required = fields.filter(f => f.required);
   const basis = required.length ? required : fields.filter(f => f.value != null || f.status === 'needs_review');
-  const mean = basis.length ? basis.reduce((s, f) => s + (f.status === 'needs_review' || (f.ocr && f.value == null) ? 0 : f.confidence || 0), 0) / basis.length : 0;
+  const mean = basis.length
+    ? basis.reduce(
+        (s, f) => s + (f.status === 'needs_review' || (f.ocr && f.value == null) ? 0 : f.confidence || 0),
+        0,
+      ) / basis.length
+    : 0;
   const penalty = issues.reduce((s, i) => s + (ISSUE_PENALTY[i.severity] || 0), 0);
   return round2(mean - penalty);
 }
@@ -211,16 +236,30 @@ export function overallConfidence(fields, issues = []) {
  * text layer count as OCR.
  */
 export function textLayerPagesFor(pagesFromPdf, pageCount, ocrUsed, unreliablePages = []) {
-  return Array.from({ length: pageCount || 1 }, (_, i) => !unreliablePages.includes(i + 1) &&
-    (String(pagesFromPdf?.[i] || '').replace(/\s/g, '').length >= SCANNED_CHARS_PER_PAGE || (!ocrUsed && Boolean(pagesFromPdf?.length))));
+  return Array.from(
+    { length: pageCount || 1 },
+    (_, i) =>
+      !unreliablePages.includes(i + 1) &&
+      (String(pagesFromPdf?.[i] || '').replace(/\s/g, '').length >= SCANNED_CHARS_PER_PAGE ||
+        (!ocrUsed && Boolean(pagesFromPdf?.length))),
+  );
 }
 
 /**
  * Score every field and entity of an extraction.
  * ctx: { textByPage, ocrUsed, textLayerPages, issues }. Returns a new extraction.
  */
-export function scoreExtraction(extraction, { textByPage = [], ocrUsed = false, textLayerPages, issues = [], poorImage = false } = {}) {
-  const ctx = { textByPage, ocrUsed, textLayerPages: textLayerPages || textByPage.map(() => !ocrUsed), issues, poorImage };
+export function scoreExtraction(
+  extraction,
+  { textByPage = [], ocrUsed = false, textLayerPages, issues = [], poorImage = false } = {},
+) {
+  const ctx = {
+    textByPage,
+    ocrUsed,
+    textLayerPages: textLayerPages || textByPage.map(() => !ocrUsed),
+    issues,
+    poorImage,
+  };
   const fields = extraction.fields.map(f => ({ ...f, ...scoreField(f, ctx) }));
   const entities = extraction.entities.map(e => {
     // Entities carry no model confidence: a neutral 0.8, then the same checks.

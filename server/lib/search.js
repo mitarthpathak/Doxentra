@@ -20,7 +20,10 @@ const SNIPPET_RADIUS = 70;
 
 /** Lower-cased word tokens; "1,18,000" becomes one token "118000". */
 export function tokenize(s) {
-  const text = asciiDigits(String(s ?? '')).normalize('NFKC').toLowerCase().replace(/(\d),(?=\d)/g, '$1');
+  const text = asciiDigits(String(s ?? ''))
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/(\d),(?=\d)/g, '$1');
   return text.match(WORD) || [];
 }
 
@@ -34,7 +37,8 @@ function editDistanceAtMost(a, b, max) {
     let rowMin = i;
     for (let j = 1; j <= b.length; j++) {
       cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
       rowMin = Math.min(rowMin, cur[j]);
     }
     if (rowMin > max) return false;
@@ -104,7 +108,9 @@ function scoreUnit(text, qTokens, phrase) {
  * ([start, end) offsets into `snippet`); the client renders the marks.
  */
 export function makeSnippet(text, qTokens, radius = SNIPPET_RADIUS) {
-  const source = String(text ?? '').replace(/\s+/g, ' ').trim();
+  const source = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
   const words = [...source.matchAll(WORD)];
   const isHit = w => {
     const t = tokenize(w)[0] || '';
@@ -136,21 +142,70 @@ export function makeSnippet(text, qTokens, radius = SNIPPET_RADIUS) {
 function unitsOf(doc) {
   const x = doc.extraction || {};
   const units = [];
-  units.push({ kind: 'title', label: 'Title', value: x.title || doc.filename, text: `${x.title || ''} ${doc.filename || ''}`, page: null, confidence: x.overallConfidence });
+  units.push({
+    kind: 'title',
+    label: 'Title',
+    value: x.title || doc.filename,
+    text: `${x.title || ''} ${doc.filename || ''}`,
+    page: null,
+    confidence: x.overallConfidence,
+  });
   for (const f of x.fields || []) {
     if (f.value == null) continue;
     const value = Array.isArray(f.value) ? f.value.join('; ') : String(f.value);
-    units.push({ kind: 'field', fieldKey: f.key, label: f.label, value, text: `${value} ${f.label}`, snippetText: value, page: f.page, confidence: f.confidence, sourceQuote: f.sourceQuote });
+    units.push({
+      kind: 'field',
+      fieldKey: f.key,
+      label: f.label,
+      value,
+      text: `${value} ${f.label}`,
+      snippetText: value,
+      page: f.page,
+      confidence: f.confidence,
+      sourceQuote: f.sourceQuote,
+    });
   }
   for (const e of x.entities || []) {
-    units.push({ kind: 'entity', label: e.type, value: e.value, text: e.value, page: e.page, confidence: e.confidence, sourceQuote: e.sourceQuote });
+    units.push({
+      kind: 'entity',
+      label: e.type,
+      value: e.value,
+      text: e.value,
+      page: e.page,
+      confidence: e.confidence,
+      sourceQuote: e.sourceQuote,
+    });
   }
-  if (x.summary) units.push({ kind: 'summary', label: 'Summary', value: x.summary, text: x.summary, page: null, confidence: x.overallConfidence });
+  if (x.summary)
+    units.push({
+      kind: 'summary',
+      label: 'Summary',
+      value: x.summary,
+      text: x.summary,
+      page: null,
+      confidence: x.overallConfidence,
+    });
   for (const i of x.issues || []) {
-    units.push({ kind: 'issue', fieldKey: i.fieldKeys?.[0], label: `${i.severity} · ${i.type.replace('_', ' ')}`, value: i.message, text: i.message, page: null, confidence: x.overallConfidence });
+    units.push({
+      kind: 'issue',
+      fieldKey: i.fieldKeys?.[0],
+      label: `${i.severity} · ${i.type.replace('_', ' ')}`,
+      value: i.message,
+      text: i.message,
+      page: null,
+      confidence: x.overallConfidence,
+    });
   }
   (x.rawTextByPage || []).forEach((t, i) => {
-    if (t) units.push({ kind: 'text', label: `Page ${i + 1} text`, value: null, text: t, page: i + 1, confidence: x.overallConfidence });
+    if (t)
+      units.push({
+        kind: 'text',
+        label: `Page ${i + 1} text`,
+        value: null,
+        text: t,
+        page: i + 1,
+        confidence: x.overallConfidence,
+      });
   });
   return units;
 }
@@ -189,7 +244,10 @@ export function matchesFilters(doc, { type, from, to } = {}) {
 export function searchDocuments(docs, { q = '', type, minConfidence, from, to, limit = 50 } = {}) {
   const qTokens = [...new Set(tokenize(q))].slice(0, 12);
   const phrase = tokenize(q).join(' ');
-  const min = Number.isFinite(Number(minConfidence)) && minConfidence !== '' && minConfidence != null ? Number(minConfidence) : null;
+  const min =
+    Number.isFinite(Number(minConfidence)) && minConfidence !== '' && minConfidence != null
+      ? Number(minConfidence)
+      : null;
   const hits = [];
   for (const doc of docs) {
     if (!matchesFilters(doc, { type, from, to })) continue;
@@ -197,7 +255,16 @@ export function searchDocuments(docs, { q = '', type, minConfidence, from, to, l
     if (!qTokens.length) {
       if (min != null && (base.overallConfidence ?? 0) < min) continue;
       const summary = doc.extraction?.summary || '';
-      hits.push({ ...base, kind: 'document', label: 'Summary', value: null, ...makeSnippet(summary, []), page: null, confidence: base.overallConfidence, score: 0 });
+      hits.push({
+        ...base,
+        kind: 'document',
+        label: 'Summary',
+        value: null,
+        ...makeSnippet(summary, []),
+        page: null,
+        confidence: base.overallConfidence,
+        score: 0,
+      });
       continue;
     }
     const docHits = [];

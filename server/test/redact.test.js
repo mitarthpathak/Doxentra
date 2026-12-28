@@ -37,11 +37,24 @@ test('which fields are personal data', () => {
 
 test('redactDocument: no personal value survives anywhere in the document', () => {
   const doc = {
-    filename: 'form-neha-rao.pdf', title: 'Application – Neha Rao',
-    summary: 'Neha Rao (born 05/09/2006), daughter of PRAKASH RAO, phone 98765 43210, neha.rao@example.com, 7 Demo Colony, Nagpur.',
+    filename: 'form-neha-rao.pdf',
+    title: 'Application – Neha Rao',
+    summary:
+      'Neha Rao (born 05/09/2006), daughter of PRAKASH RAO, phone 98765 43210, neha.rao@example.com, 7 Demo Colony, Nagpur.',
     fields: [
-      { key: 'applicant_name', label: 'Applicant', value: 'Neha Rao', normalizedValue: 'Neha Rao', sourceQuote: 'Name: Neha Rao',
-        review: { status: 'confirmed', by: 'clerk@example.com', at: '2026-01-01T00:00:00Z', original: { value: 'Neha Rao', normalizedValue: 'Neha Rao', sourceQuote: 'Name: Neha Rao', page: 1 } } },
+      {
+        key: 'applicant_name',
+        label: 'Applicant',
+        value: 'Neha Rao',
+        normalizedValue: 'Neha Rao',
+        sourceQuote: 'Name: Neha Rao',
+        review: {
+          status: 'confirmed',
+          by: 'clerk@example.com',
+          at: '2026-01-01T00:00:00Z',
+          original: { value: 'Neha Rao', normalizedValue: 'Neha Rao', sourceQuote: 'Name: Neha Rao', page: 1 },
+        },
+      },
       { key: 'father_or_guardian_name', label: 'Father', value: 'Prakash Rao' },
       { key: 'date_of_birth', label: 'DOB', type: 'date', value: '05/09/2006', normalizedValue: '2006-09-05' },
       { key: 'phone', label: 'Phone', type: 'phone', value: '98765 43210', normalizedValue: '+919876543210' },
@@ -49,23 +62,57 @@ test('redactDocument: no personal value survives anywhere in the document', () =
       { key: 'address', label: 'Address', value: '7 Demo Colony, Nagpur' },
       { key: 'position_or_course', label: 'Course', value: 'B.Sc. Computer Science' },
     ],
-    entities: [{ type: 'PERSON', value: 'Neha Rao' }, { type: 'PERSON', value: 'Dr. Meera Iyer' }, { type: 'ORG', value: 'Example College' }],
+    entities: [
+      { type: 'PERSON', value: 'Neha Rao' },
+      { type: 'PERSON', value: 'Dr. Meera Iyer' },
+      { type: 'ORG', value: 'Example College' },
+    ],
     tables: [{ title: 'Contacts', columns: ['Name', 'Phone'], rows: [['Neha Rao', '+91 98765 43210']] }],
     issues: [{ message: 'Date of birth 2006-09-05 of Neha Rao is fine.' }],
     review: { status: 'approved', approvedBy: 'clerk@example.com' },
-    audit: [{ action: 'correct', fieldKey: 'applicant_name', from: 'Neha Raao', to: 'Neha Rao', by: 'clerk@example.com', note: 'Neha Rao said so' }],
+    audit: [
+      {
+        action: 'correct',
+        fieldKey: 'applicant_name',
+        from: 'Neha Raao',
+        to: 'Neha Rao',
+        by: 'clerk@example.com',
+        note: 'Neha Rao said so',
+      },
+    ],
   };
   const r = redactDocument(doc);
   const json = JSON.stringify(r);
-  for (const secret of ['Neha', 'Prakash', 'PRAKASH', '05/09', '2006-09-05', '98765', '+9198765', 'neha.rao', 'Demo Colony', 'clerk@', 'Meera', 'Raao']) {
+  for (const secret of [
+    'Neha',
+    'Prakash',
+    'PRAKASH',
+    '05/09',
+    '2006-09-05',
+    '98765',
+    '+9198765',
+    'neha.rao',
+    'Demo Colony',
+    'clerk@',
+    'Meera',
+    'Raao',
+  ]) {
     assert.ok(!json.includes(secret), `${secret} leaked: ${json}`);
   }
   assert.equal(r.filename, 'form-NR.pdf');
   assert.equal(r.fields.find(f => f.key === 'position_or_course').value, 'B.Sc. Computer Science');
   assert.equal(r.entities[2].value, 'Example College');
   assert.equal(r.audit[0].from, 'N. R.');
-  assert.deepEqual(r.fields[0].review.original, { value: 'N. R.', normalizedValue: 'N. R.', sourceQuote: 'Name: N. R.', page: 1 });
-  assert.deepEqual(r.redaction.fields.map(f => f.kind), ['name', 'name', 'dob', 'phone', 'email', 'address']);
+  assert.deepEqual(r.fields[0].review.original, {
+    value: 'N. R.',
+    normalizedValue: 'N. R.',
+    sourceQuote: 'Name: N. R.',
+    page: 1,
+  });
+  assert.deepEqual(
+    r.redaction.fields.map(f => f.kind),
+    ['name', 'name', 'dob', 'phone', 'email', 'address'],
+  );
   assert.equal(r.redacted, true);
   assert.equal(doc.fields[0].value, 'Neha Rao', 'the input is not changed');
 });
