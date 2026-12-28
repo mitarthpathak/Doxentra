@@ -29,30 +29,44 @@ const nav = label => page.locator('header nav button', { hasText: new RegExp(`^$
 await page.goto(WEB);
 await shot('hero');
 
-await page.locator('header button', { hasText: /sign in/i }).first().click();
+await page
+  .locator('header button', { hasText: /sign in/i })
+  .first()
+  .click();
 await settle();
 await page.screenshot({ path: `${out}/auth-desktop.png` });
 await page.keyboard.press('Escape');
-await page.getByLabel('Close').first().click().catch(() => {});
+await page
+  .getByLabel('Close')
+  .first()
+  .click()
+  .catch(() => {});
 
 await nav('Upload');
 await shot('upload-empty');
 
 // Sign in through the API so the History screen is reachable.
 const email = `baseline${Date.now()}@example.com`;
-const res = await page.request.post(`${WEB}/api/auth/signup`, { data: { email, password: 'secret12', phone: '1', age: 20 } });
+const res = await page.request.post(`${WEB}/api/auth/signup`, {
+  data: { email, password: 'secret12', phone: '1', age: 20 },
+});
 const { token } = await res.json();
 await page.evaluate(t => localStorage.setItem('doxentra_token', t), token);
 await page.reload();
 await nav('Upload');
 
 await page.getByTestId('file-input').setInputFiles({
-  name: 'sample.pdf', mimeType: 'application/pdf',
+  name: 'sample.pdf',
+  mimeType: 'application/pdf',
   buffer: readFileSync(new URL('../server/test/fixtures/sample.pdf', import.meta.url)),
 });
 // Since the document-intelligence redesign an upload opens the extraction
 // result; the concept map is one click away from there.
-await page.getByTestId('document-screen').or(page.getByText('Semantic Architecture')).first().waitFor({ timeout: 60000 });
+await page
+  .getByTestId('document-screen')
+  .or(page.getByText('Semantic Architecture'))
+  .first()
+  .waitFor({ timeout: 60000 });
 const buildMap = page.getByRole('button', { name: /Concept Map/ });
 if (await buildMap.count()) await buildMap.click();
 await page.locator('text=Semantic Architecture').waitFor({ timeout: 60000 });

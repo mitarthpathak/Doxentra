@@ -293,8 +293,16 @@ export interface IssueCounts {
 /** A document extraction as returned by /api/extract and /api/documents/:id. */
 export interface DocumentResult {
   needs_review?: OcrReviewItem[];
-  ocr?: { engines: string[]; pages: { page: number; engines: { engine: string; status: string; error?: string; confidenceGranularity?: string }[] }[];
-    reprocessedFields: number; validationEnabled?: boolean; agreementIsGuarantee: false };
+  ocr?: {
+    engines: string[];
+    pages: {
+      page: number;
+      engines: { engine: string; status: string; error?: string; confidenceGranularity?: string }[];
+    }[];
+    reprocessedFields: number;
+    validationEnabled?: boolean;
+    agreementIsGuarantee: false;
+  };
   processingMode?: 'deep' | 'privacy';
   /** Locally recognised text, with personal data masked by the server. */
   textByPage?: string[];
@@ -311,7 +319,12 @@ export interface DocumentResult {
   docSubtypeLabel?: string | null;
   /** Top 3 types, the chosen one first at docTypeConfidence. */
   typeCandidates?: TypeCandidate[];
-  classification?: { modelConfidence: number; keywordShare: number | null; requiredCoverage: number; subtypeFrom: 'model' | 'keywords' | null };
+  classification?: {
+    modelConfidence: number;
+    keywordShare: number | null;
+    requiredCoverage: number;
+    subtypeFrom: 'model' | 'keywords' | null;
+  };
   title: string;
   language?: string;
   summary: string;
@@ -428,13 +441,27 @@ export interface CrossDocumentIssue {
   severity: 'error' | 'warning' | 'info';
   type: 'cross_document';
   message: string;
-  refs: { documentId: string; title: string; docType: string; filename: string; fieldKey: string | null; value: string | null }[];
+  refs: {
+    documentId: string;
+    title: string;
+    docType: string;
+    filename: string;
+    fieldKey: string | null;
+    value: string | null;
+  }[];
 }
 
 // ─── Workspace insights (server/lib/insights.js) ────────────────────
 export interface Deadline {
-  documentId: string; filename: string; title: string; docType: string; fieldKey: string;
-  kind: string; date: string; daysLeft: number; status: 'past' | 'soon' | 'later';
+  documentId: string;
+  filename: string;
+  title: string;
+  docType: string;
+  fieldKey: string;
+  kind: string;
+  date: string;
+  daysLeft: number;
+  status: 'past' | 'soon' | 'later';
 }
 export interface Insights {
   documentCount: number;
@@ -444,11 +471,31 @@ export interface Insights {
   review: { approved: number; inReview: number; open: number };
   confidence: { high: number; medium: number; low: number };
   byType: { type: string; label: string; count: number }[];
-  reviewQueue: { id: string; title: string; filename: string; docTypeLabel: string; overallConfidence: number | null; errors: number; warnings: number; reason: string }[];
-  topIssues: { rule: string; severity: 'error' | 'warning'; description: string; count: number; documentIds: string[] }[];
+  reviewQueue: {
+    id: string;
+    title: string;
+    filename: string;
+    docTypeLabel: string;
+    overallConfidence: number | null;
+    errors: number;
+    warnings: number;
+    reason: string;
+  }[];
+  topIssues: {
+    rule: string;
+    severity: 'error' | 'warning';
+    description: string;
+    count: number;
+    documentIds: string[];
+  }[];
   deadlines: Deadline[];
   spend: {
-    currency: string; total: number; invoiceCount: number; copies: number; unreadable: number; undated: number;
+    currency: string;
+    total: number;
+    invoiceCount: number;
+    copies: number;
+    unreadable: number;
+    undated: number;
     otherCurrencies: { currency: string; count: number }[];
     byMonth: { month: string; total: number; count: number }[];
     byVendor: { name: string; total: number; count: number }[];

@@ -6,8 +6,12 @@ import { DOCUMENT_TYPES, TAXONOMY } from '../lib/schemas.js';
 import { validateExtraction } from '../lib/validate.js';
 
 const invoiceFields = [
-  { key: 'invoice_number', value: 'INV-1' }, { key: 'invoice_date', value: '12/03/2024' }, { key: 'seller_name', value: 'Example Traders' },
-  { key: 'seller_gstin', value: '27AAACE1234F1Z6' }, { key: 'buyer_name', value: 'Sample Retail Co' }, { key: 'subtotal', value: '1000' },
+  { key: 'invoice_number', value: 'INV-1' },
+  { key: 'invoice_date', value: '12/03/2024' },
+  { key: 'seller_name', value: 'Example Traders' },
+  { key: 'seller_gstin', value: '27AAACE1234F1Z6' },
+  { key: 'buyer_name', value: 'Sample Retail Co' },
+  { key: 'subtotal', value: '1000' },
   { key: 'total_amount', value: '1180' },
 ];
 
@@ -27,8 +31,15 @@ test('keywords: whole words for Latin, as written for Hindi', () => {
 });
 
 test('confident model + agreeing keywords + all required fields: a high, consistent confidence', () => {
-  const x = calibrateClassification(normalizeExtraction({ docType: 'invoice', docTypeConfidence: 1, fields: invoiceFields,
-    typeCandidates: [{ docType: 'invoice', confidence: 1 }] }), { textByPage: ['TAX INVOICE GSTIN CGST SGST Grand Total'] });
+  const x = calibrateClassification(
+    normalizeExtraction({
+      docType: 'invoice',
+      docTypeConfidence: 1,
+      fields: invoiceFields,
+      typeCandidates: [{ docType: 'invoice', confidence: 1 }],
+    }),
+    { textByPage: ['TAX INVOICE GSTIN CGST SGST Grand Total'] },
+  );
   assert.equal(x.docTypeConfidence, 1);
   assert.equal(x.typeCandidates[0].docType, 'invoice');
   assert.equal(x.typeCandidates[0].confidence, x.docTypeConfidence, 'badge and first candidate agree');
@@ -38,18 +49,43 @@ test('confident model + agreeing keywords + all required fields: a high, consist
 });
 
 test('missing required fields and disagreeing keywords lower the confidence', () => {
-  const x = calibrateClassification(normalizeExtraction({ docType: 'invoice', docTypeConfidence: 1, fields: [{ key: 'invoice_number', value: 'INV-1' }] }),
-    { textByPage: ['Certificate of Completion. This is to certify that'] });
+  const x = calibrateClassification(
+    normalizeExtraction({
+      docType: 'invoice',
+      docTypeConfidence: 1,
+      fields: [{ key: 'invoice_number', value: 'INV-1' }],
+    }),
+    { textByPage: ['Certificate of Completion. This is to certify that'] },
+  );
   // 0.8 × 1 + 0.2 × 0 = 0.8; coverage 1/7 → × (0.6 + 0.4/7)
   assert.equal(x.docTypeConfidence, Math.round(0.8 * (0.6 + 0.4 / 7) * 100) / 100);
   assert.equal(x.classification.requiredCoverage, 0.14);
-  assert.deepEqual(x.typeCandidates.map(c => c.docType), ['invoice', 'certificate']);
+  assert.deepEqual(
+    x.typeCandidates.map(c => c.docType),
+    ['invoice', 'certificate'],
+  );
 });
 
 test('model candidates: normalised, top 3, a close runner-up is reported', () => {
-  const x = calibrateClassification(normalizeExtraction({ docType: 'certificate', docTypeConfidence: 0.55, docSubtype: 'merit',
-    typeCandidates: [{ docType: 'certificate', confidence: 0.55 }, { docType: 'marksheet', confidence: 0.4 }, { docType: 'report', confidence: 0.3 }, { docType: 'other', confidence: 0.2 }],
-    fields: [{ key: 'certificate_title', value: 'Merit' }, { key: 'recipient_name', value: 'Asha' }, { key: 'issuing_organization', value: 'School' }, { key: 'issue_date', value: '01/01/2024' }] }));
+  const x = calibrateClassification(
+    normalizeExtraction({
+      docType: 'certificate',
+      docTypeConfidence: 0.55,
+      docSubtype: 'merit',
+      typeCandidates: [
+        { docType: 'certificate', confidence: 0.55 },
+        { docType: 'marksheet', confidence: 0.4 },
+        { docType: 'report', confidence: 0.3 },
+        { docType: 'other', confidence: 0.2 },
+      ],
+      fields: [
+        { key: 'certificate_title', value: 'Merit' },
+        { key: 'recipient_name', value: 'Asha' },
+        { key: 'issuing_organization', value: 'School' },
+        { key: 'issue_date', value: '01/01/2024' },
+      ],
+    }),
+  );
   assert.equal(x.typeCandidates.length, 3);
   const total = x.typeCandidates.reduce((a, c) => a + c.confidence, 0);
   assert.ok(total <= 1.001, `candidates sum to ${total}`);

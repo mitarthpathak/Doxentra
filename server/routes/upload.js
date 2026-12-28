@@ -34,7 +34,11 @@ const upload = multer({
     }
   },
 });
-const uploadLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 15, message: 'Upload limit reached. Please try again in a few minutes.' });
+const uploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 15,
+  message: 'Upload limit reached. Please try again in a few minutes.',
+});
 
 function toResponse(doc, extra = {}) {
   return {
@@ -56,12 +60,23 @@ router.post('/upload', uploadLimiter, upload.single('pdf'), async (req, res) => 
     const local = await processDocument(req.file, { owner: req.owner, deadline: startedAt + AI_BUDGET_MS });
     if (!local.success) return res.status(local.status || 422).json(local);
     const stored = req.owner ? await getDocument(local.id, req.owner) : null;
-    const map = stored?.graph?.nodes?.length ? { graph: stored.graph, metadata: stored.metadata }
-      : buildFallbackGraph([local.title, local.summary, ...local.fields.map(f => `${f.label}: ${f.value || ''}`)].join('\n'));
+    const map = stored?.graph?.nodes?.length
+      ? { graph: stored.graph, metadata: stored.metadata }
+      : buildFallbackGraph(
+          [local.title, local.summary, ...local.fields.map(f => `${f.label}: ${f.value || ''}`)].join('\n'),
+        );
     if (req.owner) await updateDocument(local.id, req.owner, { graph: map.graph, metadata: map.metadata });
-    return res.json({ success: true, id: local.id, filename: local.filename, graph: map.graph, metadata: map.metadata, createdAt: local.createdAt,
-      fallbackUsed: !stored?.graph?.nodes?.length || local.fallbackUsed, warning: local.warning,
-      ...(local.ocr ? { ocr: local.ocr, needs_review: local.needs_review } : {}) });
+    return res.json({
+      success: true,
+      id: local.id,
+      filename: local.filename,
+      graph: map.graph,
+      metadata: map.metadata,
+      createdAt: local.createdAt,
+      fallbackUsed: !stored?.graph?.nodes?.length || local.fallbackUsed,
+      warning: local.warning,
+      ...(local.ocr ? { ocr: local.ocr, needs_review: local.needs_review } : {}),
+    });
   }
   const fileType = detectFileType(req.file.buffer, req.file);
   const isImage = fileType.kind === 'image';
@@ -71,7 +86,10 @@ router.post('/upload', uploadLimiter, upload.single('pdf'), async (req, res) => 
     try {
       // Copy: small Buffers share Node's pool and pdf.js would read all of it.
       const parsed = await pdfParse(new Uint8Array(req.file.buffer));
-      text = (parsed.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      text = (parsed.text || '')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
     } catch (err) {
       console.error('[Upload] PDF text extraction failed:', err.message);
     }
@@ -81,7 +99,10 @@ router.post('/upload', uploadLimiter, upload.single('pdf'), async (req, res) => 
 
   const filename = req.file.originalname || (isImage ? 'image' : 'document.pdf');
   const userId = req.user?._id ?? null;
-  const contentHash = crypto.createHash('sha256').update(scanned ? req.file.buffer : text).digest('hex');
+  const contentHash = crypto
+    .createHash('sha256')
+    .update(scanned ? req.file.buffer : text)
+    .digest('hex');
 
   // Cache: identical documents are only analysed once.
   const cached = await findAiGraphByHash(contentHash).catch(() => null);
@@ -90,9 +111,17 @@ router.post('/upload', uploadLimiter, upload.single('pdf'), async (req, res) => 
     let doc = cached;
     if (userId && String(cached.userId) !== String(userId)) {
       // Give this user their own copy so it shows up in their history.
-      doc = (await findUserGraphByHash(contentHash, userId).catch(() => null)) ||
-        (await saveGraph({ filename, contentHash, graph: cached.graph, metadata: cached.metadata,
-          source: 'ai', model: cached.model, userId }).catch(() => cached));
+      doc =
+        (await findUserGraphByHash(contentHash, userId).catch(() => null)) ||
+        (await saveGraph({
+          filename,
+          contentHash,
+          graph: cached.graph,
+          metadata: cached.metadata,
+          source: 'ai',
+          model: cached.model,
+          userId,
+        }).catch(() => cached));
     }
     return res.json(toResponse(doc, { cached: true, filename }));
   }
@@ -108,16 +137,18 @@ router.post('/upload', uploadLimiter, upload.single('pdf'), async (req, res) => 
     if (scanned) {
       return res.status(422).json({
         success: false,
-        error: err.code === 'NO_API_KEY'
-          ? `This ${isImage ? 'image needs OCR' : 'PDF has no selectable text'} and the AI service is not configured.`
-          : `This ${isImage ? 'image needs OCR' : 'PDF has no selectable text'} and the AI service is busy right now. Please try again in a minute.`,
+        error:
+          err.code === 'NO_API_KEY'
+            ? `This ${isImage ? 'image needs OCR' : 'PDF has no selectable text'} and the AI service is not configured.`
+            : `This ${isImage ? 'image needs OCR' : 'PDF has no selectable text'} and the AI service is busy right now. Please try again in a minute.`,
       });
     }
     result = buildFallbackGraph(text);
     source = 'fallback';
-    warning = err.code === 'NO_API_KEY'
-      ? 'AI is not configured on the server, so a basic keyword map was generated.'
-      : 'The AI service is busy right now, so a basic keyword map was generated. Upload again later for a full AI map.';
+    warning =
+      err.code === 'NO_API_KEY'
+        ? 'AI is not configured on the server, so a basic keyword map was generated.'
+        : 'The AI service is busy right now, so a basic keyword map was generated. Upload again later for a full AI map.';
   }
 
   const doc = {

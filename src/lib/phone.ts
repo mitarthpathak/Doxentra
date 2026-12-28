@@ -4,14 +4,15 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 const QUERY = '(width < 48rem)';
 
 /** Whether the phone layout is shown. */
-export const usePhone = () => useSyncExternalStore(
-  fn => {
-    const mq = window.matchMedia(QUERY);
-    mq.addEventListener('change', fn);
-    return () => mq.removeEventListener('change', fn);
-  },
-  () => window.matchMedia(QUERY).matches,
-);
+export const usePhone = () =>
+  useSyncExternalStore(
+    fn => {
+      const mq = window.matchMedia(QUERY);
+      mq.addEventListener('change', fn);
+      return () => mq.removeEventListener('change', fn);
+    },
+    () => window.matchMedia(QUERY).matches,
+  );
 
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

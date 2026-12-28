@@ -16,15 +16,31 @@ const base = `http://127.0.0.1:${server.address().port}/api`;
 test.after(() => server.close());
 
 const invoice = JSON.parse(readFileSync(new URL('./fixtures/gemini/invoice.json', import.meta.url)));
-const pdf = makePdf([[
-  'TAX INVOICE', 'Invoice No: INV-2024-0042', 'Date: 12/03/2024', 'Seller: Example Traders Pvt Ltd', 'GSTIN: 27AAACE1234F1Z6',
-  'Bill To: Sample Retail Co', 'Subtotal: Rs. 1,000.00', 'GST 18%: Rs. 180.00', 'Total: Rs. 1,180.00', 'Vehicle No: MH 12 AB 0000',
-]]);
+const pdf = makePdf([
+  [
+    'TAX INVOICE',
+    'Invoice No: INV-2024-0042',
+    'Date: 12/03/2024',
+    'Seller: Example Traders Pvt Ltd',
+    'GSTIN: 27AAACE1234F1Z6',
+    'Bill To: Sample Retail Co',
+    'Subtotal: Rs. 1,000.00',
+    'GST 18%: Rs. 180.00',
+    'Total: Rs. 1,180.00',
+    'Vehicle No: MH 12 AB 0000',
+  ],
+]);
 
 async function user() {
   const r = await fetch(base + '/auth/signup', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: `d${Date.now()}${Math.random()}@example.com`, password: 'secret12', phone: '1', age: 20 }),
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email: `d${Date.now()}${Math.random()}@example.com`,
+      password: 'secret12',
+      phone: '1',
+      age: 20,
+    }),
   });
   return { authorization: `Bearer ${(await r.json()).token}` };
 }
@@ -86,7 +102,10 @@ test('list, get, export and delete a saved extraction', async () => {
   assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'UTF-8 BOM for Excel');
   const text = bytes.subarray(3).toString('utf8');
   assert.ok(text.startsWith('section,key,label,value'));
-  assert.match(text, /field,invoice_number,Invoice number,INV-2024-0042,INV-2024-0042,0\.\d+,high,1,Invoice No: INV-2024-0042/);
+  assert.match(
+    text,
+    /field,invoice_number,Invoice number,INV-2024-0042,INV-2024-0042,0\.\d+,high,1,Invoice No: INV-2024-0042/,
+  );
   assert.match(text, /field,total_amount,Total amount,"Rs\. 1,180\.00",1180,/);
   assert.match(text, /entity,ORG,ORG,Example Traders Pvt Ltd/);
   assert.match(text, /table,table_1_row_1,Line items,Notebook \| 10 \| 50\.00 \| 500\.00/);
@@ -102,7 +121,13 @@ test('a concept map can be built from an extracted document and shows up in Hist
   setGeminiClient(fakeGemini([{ json: invoice }]));
   let saved;
   try {
-    saved = await extractAs(alice, makePdf([['Photosynthesis converts light energy into chemical energy in chloroplasts using chlorophyll and water.']]), 'notes.pdf');
+    saved = await extractAs(
+      alice,
+      makePdf([
+        ['Photosynthesis converts light energy into chemical energy in chloroplasts using chlorophyll and water.'],
+      ]),
+      'notes.pdf',
+    );
   } finally {
     setGeminiClient(null);
   }
@@ -114,7 +139,9 @@ test('a concept map can be built from an extracted document and shows up in Hist
   assert.equal(map.fallbackUsed, true);
   assert.ok(map.warning);
 
-  const again = await (await fetch(`${base}/documents/${saved.id}/concept-map`, { method: 'POST', headers: alice })).json();
+  const again = await (
+    await fetch(`${base}/documents/${saved.id}/concept-map`, { method: 'POST', headers: alice })
+  ).json();
   assert.equal(again.cached, true);
 
   const hist = await (await fetch(base + '/graphs', { headers: alice })).json();
@@ -134,13 +161,48 @@ test('a concept map can be built from an extracted document and shows up in Hist
 });
 
 test('a result the client already has can be exported without signing in', async () => {
-  const body = { id: 'x', filename: 'scan.png', docType: 'invoice', docTypeLabel: 'Invoice', summary: 'S', fields: [{ key: 'total_amount', label: 'Total', value: 'Rs. 5', normalizedValue: 5, confidence: 0.9, confidenceBand: 'high', page: 1, sourceQuote: 'Total Rs. 5' }], entities: [], tables: [], issues: [] };
-  const csv = await fetch(base + '/documents/export?format=csv', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const body = {
+    id: 'x',
+    filename: 'scan.png',
+    docType: 'invoice',
+    docTypeLabel: 'Invoice',
+    summary: 'S',
+    fields: [
+      {
+        key: 'total_amount',
+        label: 'Total',
+        value: 'Rs. 5',
+        normalizedValue: 5,
+        confidence: 0.9,
+        confidenceBand: 'high',
+        page: 1,
+        sourceQuote: 'Total Rs. 5',
+      },
+    ],
+    entities: [],
+    tables: [],
+    issues: [],
+  };
+  const csv = await fetch(base + '/documents/export?format=csv', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   assert.equal(csv.status, 200);
   assert.match(await csv.text(), /field,total_amount,Total,Rs\. 5,5,0\.9,high,1,Total Rs\. 5/);
-  const json = await (await fetch(base + '/documents/export?format=json', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const json = await (
+    await fetch(base + '/documents/export?format=json', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  ).json();
   assert.equal(json.fields[0].key, 'total_amount');
-  const bad = await fetch(base + '/documents/export', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const bad = await fetch(base + '/documents/export', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  });
   assert.equal(bad.status, 400);
 });
 

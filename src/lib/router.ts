@@ -1,11 +1,22 @@
 import { useSyncExternalStore } from 'react';
 
-export type Screen = 'hero' | 'upload' | 'document' | 'graph' | 'details' | 'history' | 'insights' | 'search' | 'packets';
-export interface Route { screen: Screen; documentId: string | null }
+export type Screen =
+  'hero' | 'upload' | 'document' | 'graph' | 'details' | 'history' | 'insights' | 'search' | 'packets';
+export interface Route {
+  screen: Screen;
+  documentId: string | null;
+}
 
 export const SCREEN_TITLES: Record<Screen, string> = {
-  hero: 'Home', upload: 'Upload', document: 'Extract', graph: 'Graph', details: 'Details',
-  history: 'History', insights: 'Insights', search: 'Search', packets: 'Packets',
+  hero: 'Home',
+  upload: 'Upload',
+  document: 'Extract',
+  graph: 'Graph',
+  details: 'Details',
+  history: 'History',
+  insights: 'Insights',
+  search: 'Search',
+  packets: 'Packets',
 };
 
 /**
@@ -25,7 +36,9 @@ export function parseRoute(hash: string): Route {
 }
 
 const hashOf = (screen: Screen, documentId?: string | null) =>
-  screen === 'hero' ? '#/' : `#/${screen}${screen === 'document' && documentId ? `/${encodeURIComponent(documentId)}` : ''}`;
+  screen === 'hero'
+    ? '#/'
+    : `#/${screen}${screen === 'document' && documentId ? `/${encodeURIComponent(documentId)}` : ''}`;
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(fn => fn());
@@ -50,5 +63,13 @@ export function navigate(screen: Screen, documentId: string | null = null, { rep
 }
 
 export function useRoute(): Route {
-  return useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => current);
+  return useSyncExternalStore(
+    fn => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    () => current,
+  );
 }

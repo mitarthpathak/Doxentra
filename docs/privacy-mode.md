@@ -12,4 +12,4 @@ Fonts/icons are self-hosted, with no Google font runtime requests. Privacy mode 
 
 The integrity card and comparison dialog consume existing crosscheck/entity-graph issue references. Red conflict edges are keyboard accessible; comparisons show the original source filenames and conflicting values, respecting any existing redaction view. Checks identify differences, not which source is correct.
 
-Verification: `npm test`, `npm run lint`, `npm run build`, and `npm run test:ui`. UI tests require Chrome (`DOXENTRA_BROWSER_EXECUTABLE` can override its path) or a Playwright Chromium installation, and a Vite server on localhost:5173 (`DOXENTRA_UI_URL` can override it).
+Verification: `npm run check` and `npm run test:ui`. UI tests require Chrome (`DOXENTRA_BROWSER_EXECUTABLE` can override its path) or a Playwright Chromium installation, and a Vite server on localhost:5173 (`DOXENTRA_UI_URL` can override it).

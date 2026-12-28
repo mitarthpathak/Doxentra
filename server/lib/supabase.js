@@ -20,7 +20,7 @@ export async function storageRequest(method, path, { body, headers = {}, raw = f
   // even when their response was lost. Bound retries by one total deadline.
   const read = method === 'GET';
   const transfer = raw || Buffer.isBuffer(body) || body instanceof Uint8Array;
-  const requestTimeout = read ? (raw ? 15_000 : 10_000) : (transfer ? 30_000 : 10_000);
+  const requestTimeout = read ? (raw ? 15_000 : 10_000) : transfer ? 30_000 : 10_000;
   const until = Math.min(deadline ?? Infinity, Date.now() + (read ? 20_000 : requestTimeout));
   let lastError;
   for (let attempt = 0; attempt < (read ? 3 : 1); attempt++) {
@@ -41,7 +41,10 @@ export async function storageRequest(method, path, { body, headers = {}, raw = f
       });
       if (!res.ok) {
         const responseBody = await res.text().catch(() => '');
-        throw Object.assign(new Error(`Supabase Storage request failed (${res.status})`), { status: res.status, body: responseBody });
+        throw Object.assign(new Error(`Supabase Storage request failed (${res.status})`), {
+          status: res.status,
+          body: responseBody,
+        });
       }
       // Keep body consumption inside the retry: downloads can time out after
       // the response headers have arrived, before all file bytes are read.

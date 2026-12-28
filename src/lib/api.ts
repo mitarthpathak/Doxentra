@@ -88,10 +88,13 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
 
   if (!res.ok || !data || data.success === false) {
     const fallback =
-      res.status === 413 ? 'This file is too large to upload.' :
-      res.status === 504 ? 'The server took too long to respond. Please try again.' :
-      res.status === 429 ? 'Too many requests. Please wait a moment and try again.' :
-      `Request failed (${res.status}). Please try again.`;
+      res.status === 413
+        ? 'This file is too large to upload.'
+        : res.status === 504
+          ? 'The server took too long to respond. Please try again.'
+          : res.status === 429
+            ? 'Too many requests. Please wait a moment and try again.'
+            : `Request failed (${res.status}). Please try again.`;
     throw new ApiError(data?.error || fallback, res.status);
   }
   return data as T;
@@ -102,14 +105,20 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
 const claimGuestDocuments = () => apiFetch('/guest/claim', { method: 'POST' }).catch(() => null);
 
 export async function signup(input: { email: string; password: string; phone: string; age: number }) {
-  const data = await apiFetch<{ token: string; user: User }>('/auth/signup', { method: 'POST', body: JSON.stringify(input) });
+  const data = await apiFetch<{ token: string; user: User }>('/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
   setToken(data.token);
   await claimGuestDocuments();
   return data.user;
 }
 
 export async function login(email: string, password: string) {
-  const data = await apiFetch<{ token: string; user: User }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  const data = await apiFetch<{ token: string; user: User }>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
   setToken(data.token);
   await claimGuestDocuments();
   return data.user;
@@ -240,7 +249,10 @@ export async function updateProfile(patch: { name?: string; phone?: string; age?
 }
 
 export async function changePassword(currentPassword: string, newPassword: string) {
-  const data = await apiFetch<{ token: string }>('/auth/password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+  const data = await apiFetch<{ token: string }>('/auth/password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
   setToken(data.token);
 }
 
@@ -249,8 +261,10 @@ export async function signOutOtherDevices() {
   setToken(data.token);
 }
 
-export const deleteAccount = (password: string) => apiFetch('/account', { method: 'DELETE', body: JSON.stringify({ password }) });
-export const clearGuestWorkspace = () => apiFetch('/workspace', { method: 'DELETE', body: JSON.stringify({ confirm: true }) });
+export const deleteAccount = (password: string) =>
+  apiFetch('/account', { method: 'DELETE', body: JSON.stringify({ password }) });
+export const clearGuestWorkspace = () =>
+  apiFetch('/workspace', { method: 'DELETE', body: JSON.stringify({ confirm: true }) });
 
 /** Download an API response as a file, with the API's own message when it fails. */
 export async function downloadFile(path: string, filename: string) {
@@ -261,7 +275,10 @@ export async function downloadFile(path: string, filename: string) {
     throw new ApiError('Could not reach the server. Check your internet connection and try again.', 0);
   }
   if (!res.ok) {
-    const message = await res.json().then(d => d.error, () => null);
+    const message = await res.json().then(
+      d => d.error,
+      () => null,
+    );
     throw new ApiError(message || `Download failed (${res.status}).`, res.status);
   }
   saveBlob(await res.blob(), filename);

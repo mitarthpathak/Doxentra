@@ -13,10 +13,26 @@ const base = `http://127.0.0.1:${server.address().port}/api`;
 test.after(() => server.close());
 
 let n = 0;
-const doc = (docType, values, extra = {}) => ({ _id: `d${++n}`, filename: `${docType}-${n}.pdf`, createdAt: new Date(Date.UTC(2026, 0, n)), source: 'ai',
-  extraction: { docType, docTypeLabel: docType, title: extra.title || `${docType} ${n}`, pageCount: 1, overallConfidence: extra.confidence ?? 0.9, issues: extra.issues || [], entities: [], tables: [],
-    review: extra.review, fields: Object.entries(values).map(([key, value]) => ({ key, label: key, value, confidence: 0.9, page: 1 })) } });
-const invoice = (number, seller, total, date, extra) => doc('invoice', { invoice_number: number, seller_name: seller, total_amount: total, invoice_date: date, ...extra });
+const doc = (docType, values, extra = {}) => ({
+  _id: `d${++n}`,
+  filename: `${docType}-${n}.pdf`,
+  createdAt: new Date(Date.UTC(2026, 0, n)),
+  source: 'ai',
+  extraction: {
+    docType,
+    docTypeLabel: docType,
+    title: extra.title || `${docType} ${n}`,
+    pageCount: 1,
+    overallConfidence: extra.confidence ?? 0.9,
+    issues: extra.issues || [],
+    entities: [],
+    tables: [],
+    review: extra.review,
+    fields: Object.entries(values).map(([key, value]) => ({ key, label: key, value, confidence: 0.9, page: 1 })),
+  },
+});
+const invoice = (number, seller, total, date, extra) =>
+  doc('invoice', { invoice_number: number, seller_name: seller, total_amount: total, invoice_date: date, ...extra });
 const now = new Date('2026-06-15T06:00:00Z');
 
 test('spend counts a corrected copy once and never mixes currencies', () => {
@@ -32,21 +48,49 @@ test('spend counts a corrected copy once and never mixes currencies', () => {
   assert.equal(spend.total, 6500);
   assert.deepEqual([spend.invoiceCount, spend.copies, spend.unreadable, spend.undated], [3, 1, 1, 1]);
   assert.deepEqual(spend.otherCurrencies, [{ currency: 'USD', count: 1 }]);
-  assert.deepEqual(spend.byVendor.map(v => [v.name, v.total]), [['Other Ltd', 5000], ['Example Traders', 1500]]);
+  assert.deepEqual(
+    spend.byVendor.map(v => [v.name, v.total]),
+    [
+      ['Other Ltd', 5000],
+      ['Example Traders', 1500],
+    ],
+  );
   assert.equal(spend.byMonth.length, 12);
-  assert.deepEqual(spend.byMonth.slice(-3).map(m => [m.month, m.total]), [['2026-01', 1200], ['2026-02', 0], ['2026-03', 300]]);
+  assert.deepEqual(
+    spend.byMonth.slice(-3).map(m => [m.month, m.total]),
+    [
+      ['2026-01', 1200],
+      ['2026-02', 0],
+      ['2026-03', 300],
+    ],
+  );
   assert.equal(spend.byMonth[0].month, '2025-04');
 });
 
 test('deadlines are sorted and classified by the date in India', () => {
-  const docs = [doc('certificate', { valid_until: '15/06/2026' }), doc('invoice', { due_date: '14/06/2026' }), doc('certificate', { valid_until: '01/01/2027' }), doc('certificate', { valid_until: 'lifetime' })];
+  const docs = [
+    doc('certificate', { valid_until: '15/06/2026' }),
+    doc('invoice', { due_date: '14/06/2026' }),
+    doc('certificate', { valid_until: '01/01/2027' }),
+    doc('certificate', { valid_until: 'lifetime' }),
+  ];
   const list = listDeadlines(docs, now);
-  assert.deepEqual(list.map(d => [d.date, d.daysLeft, d.status]), [['2026-06-14', -1, 'past'], ['2026-06-15', 0, 'soon'], ['2027-01-01', 200, 'later']]);
+  assert.deepEqual(
+    list.map(d => [d.date, d.daysLeft, d.status]),
+    [
+      ['2026-06-14', -1, 'past'],
+      ['2026-06-15', 0, 'soon'],
+      ['2027-01-01', 200, 'later'],
+    ],
+  );
   assert.equal(todayIn(new Date('2026-06-14T20:00:00Z')), '2026-06-15', 'already the next day in India');
 });
 
 test('calendar file is valid: escaped, folded by bytes, future events only', () => {
-  const docs = [doc('certificate', { valid_until: '31/12/2026' }, { title: 'प्रमाण पत्र, कक्षा; '.repeat(6) }), doc('invoice', { due_date: '01/01/2020' })];
+  const docs = [
+    doc('certificate', { valid_until: '31/12/2026' }, { title: 'प्रमाण पत्र, कक्षा; '.repeat(6) }),
+    doc('invoice', { due_date: '01/01/2020' }),
+  ];
   const ics = toCalendar(listDeadlines(docs, now), now);
   assert.equal(ics.match(/BEGIN:VEVENT/g).length, 1);
   assert.match(ics, /DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101/);
@@ -58,18 +102,30 @@ test('calendar file is valid: escaped, folded by bytes, future events only', () 
 
 test('review queue puts errors first and leaves out approved documents', () => {
   const issue = (rule, severity) => ({ rule, severity, type: 'missing', fieldKeys: [], message: rule });
-  const insights = buildInsights([
-    doc('invoice', {}, { confidence: 0.4 }),
-    doc('invoice', {}, { issues: [issue('required.missing', 'error'), issue('required.missing', 'error')] }),
-    doc('invoice', {}, { issues: [issue('required.missing', 'error')], review: { status: 'approved' } }),
-    doc('certificate', {}),
-  ], { now });
-  assert.deepEqual(insights.reviewQueue.map(d => d.reason), ['2 errors to resolve', 'Low confidence (40%)']);
+  const insights = buildInsights(
+    [
+      doc('invoice', {}, { confidence: 0.4 }),
+      doc('invoice', {}, { issues: [issue('required.missing', 'error'), issue('required.missing', 'error')] }),
+      doc('invoice', {}, { issues: [issue('required.missing', 'error')], review: { status: 'approved' } }),
+      doc('certificate', {}),
+    ],
+    { now },
+  );
+  assert.deepEqual(
+    insights.reviewQueue.map(d => d.reason),
+    ['2 errors to resolve', 'Low confidence (40%)'],
+  );
   assert.deepEqual(insights.review, { approved: 1, inReview: 0, open: 3 });
   assert.deepEqual(insights.confidence, { high: 3, medium: 0, low: 1 });
   assert.equal(insights.topIssues[0].rule, 'required.missing');
   assert.equal(insights.topIssues[0].count, 2, 'documents, not occurrences');
-  assert.deepEqual(insights.byType.map(t => [t.type, t.count]), [['invoice', 3], ['certificate', 1]]);
+  assert.deepEqual(
+    insights.byType.map(t => [t.type, t.count]),
+    [
+      ['invoice', 3],
+      ['certificate', 1],
+    ],
+  );
   const empty = buildInsights([], { now });
   assert.equal(empty.averageConfidence, null);
   assert.equal(empty.spend.total, 0);
@@ -77,7 +133,11 @@ test('review queue puts errors first and leaves out approved documents', () => {
 
 test('insights, calendar and bulk export are owner scoped and can be masked', async () => {
   const guest = 'insights_guest_12345678901234';
-  const { _id, ...record } = doc('marksheet', { student_name: 'Asha Verma', valid_until: '01/01/2099' }, { title: 'Marksheet of Asha Verma' });
+  const { _id, ...record } = doc(
+    'marksheet',
+    { student_name: 'Asha Verma', valid_until: '01/01/2099' },
+    { title: 'Marksheet of Asha Verma' },
+  );
   await saveGraph({ ...record, guestId: guest, filename: 'asha-verma.pdf' });
   const { _id: _2, ...second } = invoice('A-1', '=HYPERLINK("x")', 'Rs. 100', '05/01/2026');
   await saveGraph({ ...second, guestId: guest });

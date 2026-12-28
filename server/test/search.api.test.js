@@ -12,4 +12,5 @@ const { setGeminiClient } = await import('../lib/ai.js');
 const server = app.listen(0);
 test.after(() => server.close());
 
-test('search API (in-memory backend)', t => runSearchSuite(t, { base: `http://127.0.0.1:${server.address().port}/api`, setGeminiClient }));
+test('search API (in-memory backend)', t =>
+  runSearchSuite(t, { base: `http://127.0.0.1:${server.address().port}/api`, setGeminiClient }));

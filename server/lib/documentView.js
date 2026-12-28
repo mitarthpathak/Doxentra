@@ -6,9 +6,10 @@ import { applyFieldPolicy } from './fieldPolicy.js';
 import { needsReview } from './ocr/state.js';
 
 /** A Hindi value in Latin letters, so it can be read (and checked) without Hindi. */
-const withTransliteration = f => (typeof f.value === 'string' && hasDevanagari(f.value)
-  ? { ...f, transliteration: transliterate(f.value, { capitalize: /name/.test(f.key) }) }
-  : f);
+const withTransliteration = f =>
+  typeof f.value === 'string' && hasDevanagari(f.value)
+    ? { ...f, transliteration: transliterate(f.value, { capitalize: /name/.test(f.key) }) }
+    : f;
 
 // Audit entries sent with a document (all of them: GET /api/documents/:id/audit).
 const AUDIT_IN_RESPONSE = 50;
@@ -106,7 +107,24 @@ const csvCell = v => {
  */
 export function toCsv(doc, { redact = false } = {}) {
   const d = redact ? redactDocument(toDocumentResponse(doc)) : toDocumentResponse(doc);
-  const header = ['section', 'key', 'label', 'value', 'normalized_value', 'confidence', 'confidence_band', 'page', 'source_quote', 'review', 'ocr_status', 'agreement', 'ocr_confidence', 'ocr_candidates', 'validation', 'steps_applied'];
+  const header = [
+    'section',
+    'key',
+    'label',
+    'value',
+    'normalized_value',
+    'confidence',
+    'confidence_band',
+    'page',
+    'source_quote',
+    'review',
+    'ocr_status',
+    'agreement',
+    'ocr_confidence',
+    'ocr_candidates',
+    'validation',
+    'steps_applied',
+  ];
   const rows = [
     ['document', 'filename', 'File', d.filename],
     ['document', 'doc_type', 'Document type', d.docTypeLabel, d.docType, d.docTypeConfidence],
@@ -114,11 +132,52 @@ export function toCsv(doc, { redact = false } = {}) {
     ['document', 'ocr_used', 'OCR used', d.ocrUsed ? 'yes' : 'no'],
     ['document', 'page_count', 'Pages', d.pageCount],
     ['document', 'overall_confidence', 'Overall confidence', d.overallConfidence],
-    ['document', 'review_status', 'Review status', d.review.status, `${d.review.reviewed}/${d.review.total} fields reviewed`],
-    ...(d.redacted ? [['document', 'redacted', 'Personal data masked', d.redaction.fields.map(f => f.label).join('; ') || 'none found']] : []),
-    ...d.fields.map(f => ['field', f.key, f.label, f.value, f.normalizedValue, f.confidence, f.confidenceBand, f.page, f.sourceQuote,
-      f.review ? `${f.review.status} by ${f.review.by} at ${f.review.at}` : '', f.status, f.agreement, f.ocr?.confidence, f.candidates?.length ? JSON.stringify(f.candidates) : '', f.validation, f.steps_applied]),
-    ...d.entities.map(e => ['entity', e.type, e.type, e.value, '', e.confidence, e.confidenceBand, e.page, e.sourceQuote]),
+    [
+      'document',
+      'review_status',
+      'Review status',
+      d.review.status,
+      `${d.review.reviewed}/${d.review.total} fields reviewed`,
+    ],
+    ...(d.redacted
+      ? [
+          [
+            'document',
+            'redacted',
+            'Personal data masked',
+            d.redaction.fields.map(f => f.label).join('; ') || 'none found',
+          ],
+        ]
+      : []),
+    ...d.fields.map(f => [
+      'field',
+      f.key,
+      f.label,
+      f.value,
+      f.normalizedValue,
+      f.confidence,
+      f.confidenceBand,
+      f.page,
+      f.sourceQuote,
+      f.review ? `${f.review.status} by ${f.review.by} at ${f.review.at}` : '',
+      f.status,
+      f.agreement,
+      f.ocr?.confidence,
+      f.candidates?.length ? JSON.stringify(f.candidates) : '',
+      f.validation,
+      f.steps_applied,
+    ]),
+    ...d.entities.map(e => [
+      'entity',
+      e.type,
+      e.type,
+      e.value,
+      '',
+      e.confidence,
+      e.confidenceBand,
+      e.page,
+      e.sourceQuote,
+    ]),
     ...d.issues.map(i => ['issue', i.type, i.severity, i.message, (i.fieldKeys || []).join('; ')]),
     ...d.tables.flatMap((t, ti) => [
       ['table', `table_${ti + 1}_columns`, t.title, t.columns.join(' | '), '', '', '', t.page],
@@ -132,13 +191,33 @@ export function toCsv(doc, { redact = false } = {}) {
 export function toCsvTable(docs, { redact = false } = {}) {
   const views = docs.map(d => (redact ? redactDocument(toDocumentResponse(d)) : toDocumentResponse(d)));
   const columns = new Map(); // field key → heading
-  for (const v of views) for (const f of v.fields) if (f.value != null && !columns.has(f.key)) columns.set(f.key, f.label || f.key);
+  for (const v of views)
+    for (const f of v.fields) if (f.value != null && !columns.has(f.key)) columns.set(f.key, f.label || f.key);
   const created = v => (v.createdAt ? new Date(v.createdAt).toISOString() : '');
-  const header = ['Filename', 'Type', 'Title', 'Uploaded', 'Confidence', 'Review', 'Errors', 'Warnings', ...columns.values()];
+  const header = [
+    'Filename',
+    'Type',
+    'Title',
+    'Uploaded',
+    'Confidence',
+    'Review',
+    'Errors',
+    'Warnings',
+    ...columns.values(),
+  ];
   const rows = views.map(v => {
     const values = new Map(v.fields.map(f => [f.key, f.value]));
-    return [v.filename, v.docTypeLabel || v.docType, v.title, created(v), v.overallConfidence, v.review.status, v.issueCounts.error, v.issueCounts.warning,
-      ...[...columns.keys()].map(key => values.get(key))];
+    return [
+      v.filename,
+      v.docTypeLabel || v.docType,
+      v.title,
+      created(v),
+      v.overallConfidence,
+      v.review.status,
+      v.issueCounts.error,
+      v.issueCounts.warning,
+      ...[...columns.keys()].map(key => values.get(key)),
+    ];
   });
   return '\uFEFF' + [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

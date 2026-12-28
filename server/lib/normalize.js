@@ -10,12 +10,47 @@ const DEVANAGARI_DIGITS = /[०-९]/g;
 export const asciiDigits = s => String(s ?? '').replace(DEVANAGARI_DIGITS, d => String(d.charCodeAt(0) - 0x0966));
 
 const MONTHS = {
-  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6,
-  jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10,
-  nov: 11, november: 11, dec: 12, december: 12,
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
   // Hindi month names
-  'जनवरी': 1, 'फरवरी': 2, 'फ़रवरी': 2, 'मार्च': 3, 'अप्रैल': 4, 'मई': 5, 'जून': 6, 'जुलाई': 7,
-  'अगस्त': 8, 'सितंबर': 9, 'सितम्बर': 9, 'अक्टूबर': 10, 'नवंबर': 11, 'नवम्बर': 11, 'दिसंबर': 12, 'दिसम्बर': 12,
+  जनवरी: 1,
+  फरवरी: 2,
+  फ़रवरी: 2,
+  मार्च: 3,
+  अप्रैल: 4,
+  मई: 5,
+  जून: 6,
+  जुलाई: 7,
+  अगस्त: 8,
+  सितंबर: 9,
+  सितम्बर: 9,
+  अक्टूबर: 10,
+  नवंबर: 11,
+  नवम्बर: 11,
+  दिसंबर: 12,
+  दिसम्बर: 12,
 };
 
 const pad = n => String(n).padStart(2, '0');
@@ -34,7 +69,11 @@ function isoDate(y, m, d) {
  */
 export function parseDate(input) {
   if (input == null) return null;
-  const s = asciiDigits(input).trim().replace(/(\d)(st|nd|rd|th)\b/gi, '$1').replace(/,/g, ' ').replace(/\s+/g, ' ');
+  const s = asciiDigits(input)
+    .trim()
+    .replace(/(\d)(st|nd|rd|th)\b/gi, '$1')
+    .replace(/,/g, ' ')
+    .replace(/\s+/g, ' ');
   if (!s) return null;
   let m;
   // ISO: 2024-03-12 or 2024/03/12
@@ -63,19 +102,26 @@ export function parseDate(input) {
  * impossible: it looks like a date but no such calendar day exists (31/02/2024).
  */
 export function describeDate(input) {
-  const s = asciiDigits(input ?? '').trim().replace(/(\d)(st|nd|rd|th)\b/gi, '$1').replace(/,/g, ' ').replace(/\s+/g, ' ');
+  const s = asciiDigits(input ?? '')
+    .trim()
+    .replace(/(\d)(st|nd|rd|th)\b/gi, '$1')
+    .replace(/,/g, ' ')
+    .replace(/\s+/g, ' ');
   let m;
   if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/))) {
     const [a, b, y] = [+m[1], +m[2], +m[3]];
     const dayFirst = isoDate(y, b, a);
     if (dayFirst) return { iso: dayFirst, monthFirst: false, impossible: false };
     const monthFirst = isoDate(y, a, b);
-    return monthFirst ? { iso: monthFirst, monthFirst: true, impossible: false } : { iso: null, monthFirst: false, impossible: true };
+    return monthFirst
+      ? { iso: monthFirst, monthFirst: true, impossible: false }
+      : { iso: null, monthFirst: false, impossible: true };
   }
   const iso = parseDate(s);
   if (iso) return { iso, monthFirst: false, impossible: false };
   // A recognisable date shape whose day does not exist (2024-02-30, 31 February 2024).
-  const looksLikeDate = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(s) ||
+  const looksLikeDate =
+    /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(s) ||
     ((m = s.match(/^(\d{1,2})[ -]([A-Za-z\u0900-\u097F]+)\.?[ -](\d{2,4})$/)) && MONTHS[m[2].toLowerCase()]);
   return { iso: null, monthFirst: false, impossible: Boolean(looksLikeDate) };
 }
@@ -103,7 +149,9 @@ export function parseAmount(input) {
 export function parseNumber(input) {
   if (input == null) return null;
   if (typeof input === 'number') return Number.isFinite(input) ? input : null;
-  const m = asciiDigits(input).replace(/,(?=\d{2,3}\b)/g, '').match(/-?\d+(?:\.\d+)?/);
+  const m = asciiDigits(input)
+    .replace(/,(?=\d{2,3}\b)/g, '')
+    .match(/-?\d+(?:\.\d+)?/);
   return m ? Number(m[0]) : null;
 }
 
@@ -138,7 +186,20 @@ export function isValidPhone(input) {
   return /^\+?\d{7,15}$/.test(n);
 }
 
-const EMPTY_VALUES = new Set(['', 'null', 'none', 'n/a', 'na', 'nil', '-', '--', 'not available', 'not applicable', 'not found', 'unknown']);
+const EMPTY_VALUES = new Set([
+  '',
+  'null',
+  'none',
+  'n/a',
+  'na',
+  'nil',
+  '-',
+  '--',
+  'not available',
+  'not applicable',
+  'not found',
+  'unknown',
+]);
 /** Trimmed string value, or null when the model reported "nothing". */
 export function cleanValue(v, max = 500) {
   if (v == null) return null;
@@ -164,7 +225,10 @@ export function normalizeValue(field, value, modelValue) {
     case 'number':
       return tryBoth(parseNumber);
     case 'email': {
-      const e = String(value).trim().toLowerCase().replace(/^mailto:/, '');
+      const e = String(value)
+        .trim()
+        .toLowerCase()
+        .replace(/^mailto:/, '');
       return FORMATS.email.test(e) ? e : null;
     }
     case 'phone':
@@ -174,16 +238,20 @@ export function normalizeValue(field, value, modelValue) {
     case 'enum': {
       const v = String(modelValue ?? value).trim();
       const options = field.options || [];
-      const hit = options.find(o => o.toLowerCase() === v.toLowerCase())
-        || options.find(o => v.toLowerCase().startsWith(o.toLowerCase()))
-        || (/^(y|yes|present|signed|हाँ)$/i.test(v) && options.find(o => o === 'yes'))
-        || (/^(m|male|पुरुष)$/i.test(v) && options.find(o => o === 'MALE'))
-        || (/^(f|female|महिला)$/i.test(v) && options.find(o => o === 'FEMALE'))
-        || (/^(₹|rs\.?|inr|rupees?)$/i.test(v) && options.find(o => o === 'INR'));
+      const hit =
+        options.find(o => o.toLowerCase() === v.toLowerCase()) ||
+        options.find(o => v.toLowerCase().startsWith(o.toLowerCase())) ||
+        (/^(y|yes|present|signed|हाँ)$/i.test(v) && options.find(o => o === 'yes')) ||
+        (/^(m|male|पुरुष)$/i.test(v) && options.find(o => o === 'MALE')) ||
+        (/^(f|female|महिला)$/i.test(v) && options.find(o => o === 'FEMALE')) ||
+        (/^(₹|rs\.?|inr|rupees?)$/i.test(v) && options.find(o => o === 'INR'));
       return hit || v;
     }
     case 'list':
-      return String(value).split(/\s*(?:;|\n|•|•)\s*/).map(x => x.trim()).filter(Boolean);
+      return String(value)
+        .split(/\s*(?:;|\n|•|•)\s*/)
+        .map(x => x.trim())
+        .filter(Boolean);
     default:
       return String(value).replace(/\s+/g, ' ').trim();
   }

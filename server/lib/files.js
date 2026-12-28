@@ -14,9 +14,15 @@ export const SUPPORTED_TYPES = {
 };
 
 const ACCEPTED_MIME = new Set([
-  'application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/webp',
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/pjpeg',
+  'image/webp',
   // Some browsers/OSes send no or a generic type; magic bytes decide.
-  'application/octet-stream', '',
+  'application/octet-stream',
+  '',
 ]);
 const ACCEPTED_EXT = /\.(pdf|png|jpe?g|webp)$/i;
 const HEIC_EXT = /\.(heic|heif)$/i;
@@ -35,10 +41,22 @@ export function sniffType(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 4) return null;
   // PDF: "%PDF" near the start (some generators prepend a few junk bytes).
   if (buffer.subarray(0, 1024).includes('%PDF')) return 'pdf';
-  if (buffer.length >= 8 && buffer[0] === 0x89 && ascii(buffer, 1, 4) === 'PNG' && buffer[4] === 0x0d && buffer[5] === 0x0a) return 'png';
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    ascii(buffer, 1, 4) === 'PNG' &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a
+  )
+    return 'png';
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpeg';
   if (buffer.length >= 12 && ascii(buffer, 0, 4) === 'RIFF' && ascii(buffer, 8, 12) === 'WEBP') return 'webp';
-  if (buffer.length >= 12 && ascii(buffer, 4, 8) === 'ftyp' && /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(ascii(buffer, 8, 12))) return 'heic';
+  if (
+    buffer.length >= 12 &&
+    ascii(buffer, 4, 8) === 'ftyp' &&
+    /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(ascii(buffer, 8, 12))
+  )
+    return 'heic';
   return null;
 }
 
@@ -58,7 +76,11 @@ export function precheckUpload(file) {
  * Validate an uploaded file by its content. Returns
  * { type, kind: 'pdf'|'image', mimeType } or throws an error with an HTTP status.
  */
-export function detectFileType(buffer, { mimetype = '', originalname = '' } = {}, { maxBytes = MAX_UPLOAD_BYTES } = {}) {
+export function detectFileType(
+  buffer,
+  { mimetype = '', originalname = '' } = {},
+  { maxBytes = MAX_UPLOAD_BYTES } = {},
+) {
   if (!buffer?.length) throw httpError('The file is empty.', 400, 'EMPTY');
   if (buffer.length > maxBytes) {
     throw httpError(`File is too large. Maximum size is ${maxBytes / 1024 / 1024} MB.`, 413, 'TOO_LARGE');
@@ -66,8 +88,12 @@ export function detectFileType(buffer, { mimetype = '', originalname = '' } = {}
   const type = sniffType(buffer);
   if (type === 'heic') throw httpError(HEIC_MESSAGE, 400, 'HEIC');
   if (!type) {
-    const claimed = /\.pdf$/i.test(originalname) || mimetype === 'application/pdf' ? 'PDF'
-      : ACCEPTED_EXT.test(originalname) || /^image\//.test(mimetype) ? 'image' : null;
+    const claimed =
+      /\.pdf$/i.test(originalname) || mimetype === 'application/pdf'
+        ? 'PDF'
+        : ACCEPTED_EXT.test(originalname) || /^image\//.test(mimetype)
+          ? 'image'
+          : null;
     throw httpError(claimed ? `This file is not a valid ${claimed}.` : UNSUPPORTED_MESSAGE, 400, 'BAD_CONTENT');
   }
   return { type, ...SUPPORTED_TYPES[type] };

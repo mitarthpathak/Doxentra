@@ -13,11 +13,12 @@ const server = app.listen(0);
 const base = `http://127.0.0.1:${server.address().port}/api`;
 test.after(() => server.close());
 
-const post = (path, body, token) => fetch(base + path, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-  body: JSON.stringify(body),
-});
+const post = (path, body, token) =>
+  fetch(base + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
 
 const samplePdf = readFileSync(new URL('./fixtures/sample.pdf', import.meta.url));
 
@@ -75,7 +76,10 @@ test('upload falls back to a keyword map and saves it to history', async () => {
   assert.equal(hist.graphs.length, 1);
   assert.equal(hist.graphs[0].filename, 'bio.pdf');
 
-  const del = await fetch(`${base}/graphs/${hist.graphs[0]._id}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } });
+  const del = await fetch(`${base}/graphs/${hist.graphs[0]._id}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+  });
   assert.equal(del.status, 200);
 });
 

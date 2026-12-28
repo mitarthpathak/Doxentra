@@ -80,7 +80,8 @@ export function calibrateClassification(extraction, { textByPage = [] } = {}) {
 
   // The model's distribution: its candidates, the chosen type at its confidence, the rest "other".
   const model = {};
-  for (const c of extraction.typeCandidates || []) model[c.docType] = Math.max(model[c.docType] || 0, c.confidence || 0);
+  for (const c of extraction.typeCandidates || [])
+    model[c.docType] = Math.max(model[c.docType] || 0, c.confidence || 0);
   model[chosen] = Math.max(model[chosen] || 0, modelConfidence);
   let sum = Object.values(model).reduce((a, b) => a + b, 0);
   if (sum > 1) {
@@ -93,16 +94,22 @@ export function calibrateClassification(extraction, { textByPage = [] } = {}) {
 
   const text = textByPage.join('\n');
   const keywords = keywordDistribution(text);
-  const p = Object.fromEntries(DOC_TYPE_IDS.map(id => [
-    id, keywords ? MODEL_WEIGHT * (model[id] || 0) + KEYWORD_WEIGHT * (keywords[id] || 0) : model[id] || 0,
-  ]));
+  const p = Object.fromEntries(
+    DOC_TYPE_IDS.map(id => [
+      id,
+      keywords ? MODEL_WEIGHT * (model[id] || 0) + KEYWORD_WEIGHT * (keywords[id] || 0) : model[id] || 0,
+    ]),
+  );
 
   const required = extraction.fields.filter(f => f.required && !f.extra);
   const coverage = required.length ? required.filter(f => f.value != null).length / required.length : 1;
   const confidence = round2(p[chosen] * (0.6 + 0.4 * coverage));
 
-  let candidates = DOC_TYPE_IDS
-    .map(id => ({ docType: id, label: getDocType(id).label, confidence: id === chosen ? confidence : round2(p[id]) }))
+  let candidates = DOC_TYPE_IDS.map(id => ({
+    docType: id,
+    label: getDocType(id).label,
+    confidence: id === chosen ? confidence : round2(p[id]),
+  }))
     .filter(c => c.confidence > 0 || c.docType === chosen)
     .sort((a, b) => b.confidence - a.confidence);
   if (candidates.findIndex(c => c.docType === chosen) > 2) {

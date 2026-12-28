@@ -25,7 +25,11 @@ const upload = multer({
     }
   },
 });
-const extractLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 40, message: 'Upload limit reached. Please try again in a few minutes.' });
+const extractLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 40,
+  message: 'Upload limit reached. Please try again in a few minutes.',
+});
 
 /**
  * POST /api/extract  (multipart, field "files", up to 5 files; "file" also accepted)
@@ -36,12 +40,18 @@ const extractLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 40, message: '
  * { success: false, filename, error } in the list. When every file fails the
  * response status is that of the first failure.
  */
-router.post('/extract', extractLimiter,
-  upload.fields([{ name: 'files', maxCount: MAX_FILES_PER_REQUEST }, { name: 'file', maxCount: 1 }]),
+router.post(
+  '/extract',
+  extractLimiter,
+  upload.fields([
+    { name: 'files', maxCount: MAX_FILES_PER_REQUEST },
+    { name: 'file', maxCount: 1 },
+  ]),
   async (req, res) => {
     const startedAt = Date.now();
     const files = [...(req.files?.files || []), ...(req.files?.file || [])].slice(0, MAX_FILES_PER_REQUEST);
-    if (!files.length) return res.status(400).json({ success: false, error: 'Please choose a PDF or image file to upload.' });
+    if (!files.length)
+      return res.status(400).json({ success: false, error: 'Please choose a PDF or image file to upload.' });
 
     const owner = req.owner || null;
     const deadline = startedAt + AI_BUDGET_MS;
@@ -51,21 +61,31 @@ router.post('/extract', extractLimiter,
     } catch {
       return res.status(400).json({ success: false, error: 'quality must be a JSON array.' });
     }
-    const qualityOf = i => (Array.isArray(reports) && reports[i] && typeof reports[i] === 'object' ? sanitizeQuality(reports[i]) : null);
-    const documents = await Promise.all(files.map((file, i) =>
-      processDocument(file, {
-        owner,
-        deadline,
-        quality: qualityOf(i),
-        // The original is kept for the page preview (stored only when a document is saved).
-        fileRef: type => putObject(newObjectPath(ownerKey(owner), file.originalname), file.buffer, type.mimeType),
-      }).catch(err => {
-        console.error('[Extract] unexpected error:', err);
-        return failResult(file.originalname || 'document', 500, 'Something went wrong while reading this file. Please try again.');
-      })));
+    const qualityOf = i =>
+      Array.isArray(reports) && reports[i] && typeof reports[i] === 'object' ? sanitizeQuality(reports[i]) : null;
+    const documents = await Promise.all(
+      files.map((file, i) =>
+        processDocument(file, {
+          owner,
+          deadline,
+          quality: qualityOf(i),
+          // The original is kept for the page preview (stored only when a document is saved).
+          fileRef: type => putObject(newObjectPath(ownerKey(owner), file.originalname), file.buffer, type.mimeType),
+        }).catch(err => {
+          console.error('[Extract] unexpected error:', err);
+          return failResult(
+            file.originalname || 'document',
+            500,
+            'Something went wrong while reading this file. Please try again.',
+          );
+        }),
+      ),
+    );
 
     for (const d of documents) {
-      console.log(`[Extract] ${d.filename}: ${d.success ? `${d.docType}${d.cached ? ' (cached)' : ''}${d.fallbackUsed ? ' (fallback)' : ''}` : `failed (${d.status})`}`);
+      console.log(
+        `[Extract] ${d.filename}: ${d.success ? `${d.docType}${d.cached ? ' (cached)' : ''}${d.fallbackUsed ? ' (fallback)' : ''}` : `failed (${d.status})`}`,
+      );
     }
     const okCount = documents.filter(d => d.success).length;
     if (!okCount) {
@@ -73,6 +93,7 @@ router.post('/extract', extractLimiter,
       return res.status(first.status || 422).json({ success: false, error: first.error, documents });
     }
     res.json({ success: true, documents, elapsedMs: Date.now() - startedAt });
-  });
+  },
+);
 
 export default router;

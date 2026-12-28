@@ -22,13 +22,28 @@ const base = `http://127.0.0.1:${server.address().port}/api`;
 test.after(() => server.close());
 
 const invoice = JSON.parse(readFileSync(new URL('./fixtures/gemini/invoice.json', import.meta.url)));
-const invoicePdf = (tag = Math.random()) => makePdf([[
-  'TAX INVOICE', 'Invoice No: INV-2024-0042', 'Date: 12/03/2024', 'Seller: Example Traders Pvt Ltd', 'GSTIN: 27AAACE1234F1Z6',
-  'Bill To: Sample Retail Co', 'Subtotal: Rs. 1,000.00', 'GST 18%: Rs. 180.00', 'Total: Rs. 1,180.00', `Ref ${tag}`,
-]]);
+const invoicePdf = (tag = Math.random()) =>
+  makePdf([
+    [
+      'TAX INVOICE',
+      'Invoice No: INV-2024-0042',
+      'Date: 12/03/2024',
+      'Seller: Example Traders Pvt Ltd',
+      'GSTIN: 27AAACE1234F1Z6',
+      'Bill To: Sample Retail Co',
+      'Subtotal: Rs. 1,000.00',
+      'GST 18%: Rs. 180.00',
+      'Total: Rs. 1,180.00',
+      `Ref ${tag}`,
+    ],
+  ]);
 
 const guest = () => ({ 'x-guest-id': `g${Date.now()}${Math.random().toString(36).slice(2)}aaaaaaaaaaaa`.slice(0, 40) });
-const json = (headers, body) => ({ method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const json = (headers, body) => ({
+  method: 'POST',
+  headers: { ...headers, 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
 const call = async (path, init = {}) => {
   const r = await fetch(base + path, init);
   return { status: r.status, body: await r.json().catch(() => null) };
@@ -45,7 +60,11 @@ async function waitForJob(headers, id, timeoutMs = 10_000) {
   for (;;) {
     const { body } = await call(`/jobs/${id}`, { headers });
     if (body.job.status !== 'running') return body.job;
-    await Promise.all(body.job.items.filter(i => i.processable).map(i => call(`/jobs/${id}/items/${i.id}/process`, { method: 'POST', headers })));
+    await Promise.all(
+      body.job.items
+        .filter(i => i.processable)
+        .map(i => call(`/jobs/${id}/items/${i.id}/process`, { method: 'POST', headers })),
+    );
     if (Date.now() > until) throw new Error(`job still running: ${JSON.stringify(body.job)}`);
     await new Promise(r => setTimeout(r, 50));
   }
@@ -63,7 +82,10 @@ test('direct mode: upload, queue a job, poll it to completion, open the document
   const g = guest();
   setGeminiClient(fakeGemini([{ json: invoice }]));
   try {
-    const sign = await call('/uploads/sign', json(g, { filename: 'invoice.pdf', mimeType: 'application/pdf', size: 1000 }));
+    const sign = await call(
+      '/uploads/sign',
+      json(g, { filename: 'invoice.pdf', mimeType: 'application/pdf', size: 1000 }),
+    );
     assert.equal(sign.status, 200);
     assert.equal(sign.body.mode, 'direct', 'without Supabase the file goes to the API');
 
@@ -73,13 +95,34 @@ test('direct mode: upload, queue a job, poll it to completion, open the document
     assert.match(up.body.path, /^uploads\/g_/);
     assert.equal(up.body.driver, 'memory');
 
-    const created = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'invoice.pdf', mimeType: 'application/pdf', size: bytes.length, quality: { width: 10, blurScore: 0.2, junk: { nested: 1 } } }] }));
+    const created = await call(
+      '/jobs',
+      json(g, {
+        items: [
+          {
+            path: up.body.path,
+            filename: 'invoice.pdf',
+            mimeType: 'application/pdf',
+            size: bytes.length,
+            quality: { width: 10, blurScore: 0.2, junk: { nested: 1 } },
+          },
+        ],
+      }),
+    );
     assert.equal(created.status, 202);
     assert.equal(created.body.job.total, 1);
     assert.equal(created.body.job.items[0].status, 'queued');
     const polled = await call(`/jobs/${created.body.job.id}`, { headers: g });
     assert.equal(polled.body.job.items[0].status, 'queued', 'GET must not process files');
-    assert.equal((await call(`/jobs/${created.body.job.id}/items/${created.body.job.items[0].id}/process`, { method: 'POST', headers: guest() })).status, 404);
+    assert.equal(
+      (
+        await call(`/jobs/${created.body.job.id}/items/${created.body.job.items[0].id}/process`, {
+          method: 'POST',
+          headers: guest(),
+        })
+      ).status,
+      404,
+    );
 
     const job = await waitForJob(g, created.body.job.id);
     assert.equal(job.status, 'done');
@@ -112,8 +155,14 @@ test('jobs only accept files the same owner uploaded', async () => {
   const up = await directUpload(a, invoicePdf());
   const stolen = await call('/jobs', json(b, { items: [{ path: up.body.path, filename: 'x.pdf' }] }));
   assert.equal(stolen.status, 403);
-  assert.equal((await call('/jobs', json(a, { items: [{ path: `${up.body.path}/../../x`, filename: 'x.pdf' }] }))).status, 403);
-  assert.equal((await call('/jobs', json(a, { items: Array.from({ length: 11 }, () => ({ path: up.body.path })) }))).status, 400);
+  assert.equal(
+    (await call('/jobs', json(a, { items: [{ path: `${up.body.path}/../../x`, filename: 'x.pdf' }] }))).status,
+    403,
+  );
+  assert.equal(
+    (await call('/jobs', json(a, { items: Array.from({ length: 11 }, () => ({ path: up.body.path })) }))).status,
+    400,
+  );
 });
 
 test('a failing file fails its item only; bad files are rejected at upload', async () => {
@@ -126,15 +175,25 @@ test('a failing file fails its item only; bad files are rejected at upload', asy
   const scan = await directUpload(g, makePdf([[], []]), 'scan.pdf');
   const ok = await directUpload(g, invoicePdf());
   // The AI answers text requests and is "busy" for files (the scan), whichever comes first.
-  setGeminiClient({ models: { async generateContent(req) {
-    if (req.contents[0].parts.some(p => p.inlineData)) throw Object.assign(new Error('UNAVAILABLE'), { status: 503 });
-    return { text: JSON.stringify(invoice), modelVersion: req.model };
-  } } });
+  setGeminiClient({
+    models: {
+      async generateContent(req) {
+        if (req.contents[0].parts.some(p => p.inlineData))
+          throw Object.assign(new Error('UNAVAILABLE'), { status: 503 });
+        return { text: JSON.stringify(invoice), modelVersion: req.model };
+      },
+    },
+  });
   try {
-    const created = await call('/jobs', json(g, { items: [
-      { path: ok.body.path, filename: 'ok.pdf', mimeType: 'application/pdf' },
-      { path: scan.body.path, filename: 'scan.pdf', mimeType: 'application/pdf' },
-    ] }));
+    const created = await call(
+      '/jobs',
+      json(g, {
+        items: [
+          { path: ok.body.path, filename: 'ok.pdf', mimeType: 'application/pdf' },
+          { path: scan.body.path, filename: 'scan.pdf', mimeType: 'application/pdf' },
+        ],
+      }),
+    );
     const job = await waitForJob(g, created.body.job.id);
     assert.equal(job.status, 'partial');
     const failed = job.items.find(i => i.status === 'failed');
@@ -150,12 +209,21 @@ test('a poll resumes an item whose worker died (expired lease)', async () => {
   const g = guest();
   const up = await directUpload(g, invoicePdf());
   // No AI and a digital PDF: the rule-based fallback finishes quickly.
-  const created = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'inv.pdf', mimeType: 'application/pdf' }] }));
+  const created = await call(
+    '/jobs',
+    json(g, { items: [{ path: up.body.path, filename: 'inv.pdf', mimeType: 'application/pdf' }] }),
+  );
   const id = created.body.job.id;
   await waitForJob(g, id);
   // Pretend the worker died mid-way: running with an expired lease.
   const itemId = created.body.job.items[0].id;
-  await updateJobItem(id, itemId, { status: 'running', stage: 'extracting', leaseUntil: new Date(Date.now() - 1000), attempts: 1, documentId: null });
+  await updateJobItem(id, itemId, {
+    status: 'running',
+    stage: 'extracting',
+    leaseUntil: new Date(Date.now() - 1000),
+    attempts: 1,
+    documentId: null,
+  });
   const job = await waitForJob(g, id);
   assert.equal(job.status, 'done');
   assert.ok(job.items[0].documentId);
@@ -170,15 +238,28 @@ test('a poll resumes an item whose worker died (expired lease)', async () => {
 test('signing in claims the guest workspace', async () => {
   const g = guest();
   const up = await directUpload(g, invoicePdf());
-  const created = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'mine.pdf', mimeType: 'application/pdf' }] }));
+  const created = await call(
+    '/jobs',
+    json(g, { items: [{ path: up.body.path, filename: 'mine.pdf', mimeType: 'application/pdf' }] }),
+  );
   const job = await waitForJob(g, created.body.job.id);
-  const signup = await call('/auth/signup', json({}, { email: `c${Date.now()}@example.com`, password: 'secret12', phone: '1', age: 30 }));
+  const signup = await call(
+    '/auth/signup',
+    json({}, { email: `c${Date.now()}@example.com`, password: 'secret12', phone: '1', age: 30 }),
+  );
   const auth = { authorization: `Bearer ${signup.body.token}` };
   const claim = await call('/guest/claim', { method: 'POST', headers: { ...auth, ...g } });
   assert.equal(claim.body.moved, 1);
   const list = await call('/documents', { headers: auth });
-  assert.deepEqual(list.body.documents.map(d => d.id), [job.items[0].documentId]);
-  assert.equal((await call(`/documents/${job.items[0].documentId}`, { headers: g })).status, 404, 'no longer in the guest workspace');
+  assert.deepEqual(
+    list.body.documents.map(d => d.id),
+    [job.items[0].documentId],
+  );
+  assert.equal(
+    (await call(`/documents/${job.items[0].documentId}`, { headers: g })).status,
+    404,
+    'no longer in the guest workspace',
+  );
 });
 
 test('supabase mode: signed direct upload, processing from storage, signed read URL', async () => {
@@ -193,20 +274,39 @@ test('supabase mode: signed direct upload, processing from storage, signed read 
     assert.equal(health.body.fileStorage, 'supabase');
 
     const bytes = Buffer.concat([invoicePdf(), Buffer.alloc(5 * 1024 * 1024, 32)]);
-    const sign = await call('/uploads/sign', json(g, { filename: 'big invoice.pdf', mimeType: 'application/pdf', size: 20 * 1024 * 1024 }));
+    const sign = await call(
+      '/uploads/sign',
+      json(g, { filename: 'big invoice.pdf', mimeType: 'application/pdf', size: 20 * 1024 * 1024 }),
+    );
     assert.equal(sign.status, 200, 'files above 4 MB are fine when they go straight to storage');
     assert.equal(sign.body.mode, 'supabase');
     assert.ok(!JSON.stringify(sign.body).includes(sb.serviceKey));
-    const small = await call('/uploads/sign', json(g, { filename: 'small.pdf', mimeType: 'application/pdf', size: 100 }));
+    const small = await call(
+      '/uploads/sign',
+      json(g, { filename: 'small.pdf', mimeType: 'application/pdf', size: 100 }),
+    );
     assert.equal(small.body.mode, 'supabase', 'signed upload is the default for small files too');
     assert.ok(sb.buckets.has('documents'), 'bucket created on first use');
-    assert.equal((await call('/uploads/sign', json(g, { filename: 'huge.pdf', mimeType: 'application/pdf', size: 60 * 1024 * 1024 }))).status, 413);
+    assert.equal(
+      (
+        await call(
+          '/uploads/sign',
+          json(g, { filename: 'huge.pdf', mimeType: 'application/pdf', size: 60 * 1024 * 1024 }),
+        )
+      ).status,
+      413,
+    );
 
     // The browser PUTs the bytes to the signed URL (no API involved).
     const put = await fetch(sign.body.uploadUrl, { method: 'PUT', headers: sign.body.headers, body: bytes });
     assert.equal(put.status, 200);
 
-    const created = await call('/jobs', json(g, { items: [{ path: sign.body.path, filename: 'big invoice.pdf', mimeType: 'application/pdf', size: bytes.length }] }));
+    const created = await call(
+      '/jobs',
+      json(g, {
+        items: [{ path: sign.body.path, filename: 'big invoice.pdf', mimeType: 'application/pdf', size: bytes.length }],
+      }),
+    );
     const job = await waitForJob(g, created.body.job.id);
     assert.equal(job.status, 'done', JSON.stringify(job));
 
@@ -229,22 +329,30 @@ test('supabase mode: signed direct upload, processing from storage, signed read 
   }
 });
 
-
 test('large PDFs checkpoint one page chunk per request and preserve original citations', async () => {
   const g = guest();
   const pages = Array.from({ length: 11 }, (_, i) => [
-    'TAX INVOICE - long document', `Page ${i + 1} reference ${Math.random()}`,
-    'Seller: Example Traders Pvt Ltd', 'Total: Rs. 1,180.00',
+    'TAX INVOICE - long document',
+    `Page ${i + 1} reference ${Math.random()}`,
+    'Seller: Example Traders Pvt Ltd',
+    'Total: Rs. 1,180.00',
   ]);
   const up = await directUpload(g, makePdf(pages), 'long.pdf');
-  const created = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'long.pdf', mimeType: 'application/pdf' }] }));
+  const created = await call(
+    '/jobs',
+    json(g, { items: [{ path: up.body.path, filename: 'long.pdf', mimeType: 'application/pdf' }] }),
+  );
   const id = created.body.job.id;
   const itemId = created.body.job.items[0].id;
   let calls = 0;
-  setGeminiClient({ models: { async generateContent() {
-    calls++;
-    return { text: JSON.stringify({ ...invoice, entities: [{ type: 'ORG', value: `Chunk ${calls}`, page: 1 }] }) };
-  } } });
+  setGeminiClient({
+    models: {
+      async generateContent() {
+        calls++;
+        return { text: JSON.stringify({ ...invoice, entities: [{ type: 'ORG', value: `Chunk ${calls}`, page: 1 }] }) };
+      },
+    },
+  });
   try {
     for (let i = 0; i < 3; i++) {
       const response = await call(`/jobs/${id}/items/${itemId}/process`, { method: 'POST', headers: g });
@@ -264,31 +372,50 @@ test('large PDFs checkpoint one page chunk per request and preserve original cit
     const job = (await call(`/jobs/${id}`, { headers: g })).body.job;
     const doc = (await call(`/documents/${job.items[0].documentId}`, { headers: g })).body;
     assert.equal(doc.pageCount, 11);
-    assert.deepEqual(doc.entities.filter(e => e.value.startsWith('Chunk')).map(e => e.page), [1, 6, 11]);
-    assert.equal((await call('/documents', { headers: g })).body.documents.length, 1, 'chunks do not create separate documents');
+    assert.deepEqual(
+      doc.entities.filter(e => e.value.startsWith('Chunk')).map(e => e.page),
+      [1, 6, 11],
+    );
+    assert.equal(
+      (await call('/documents', { headers: g })).body.documents.length,
+      1,
+      'chunks do not create separate documents',
+    );
     await call(`/jobs/${id}/items/${itemId}/process`, { method: 'POST', headers: g });
     assert.equal(calls, 3, 'completed items are idempotent');
-    const repeated = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'long.pdf', mimeType: 'application/pdf' }] }));
+    const repeated = await call(
+      '/jobs',
+      json(g, { items: [{ path: up.body.path, filename: 'long.pdf', mimeType: 'application/pdf' }] }),
+    );
     const cached = await waitForJob(g, repeated.body.job.id);
     assert.equal(cached.items[0].cached, true);
     assert.equal(calls, 3, 'full-file cache is reused for chunked PDFs');
-  } finally { setGeminiClient(null); }
+  } finally {
+    setGeminiClient(null);
+  }
 });
 
 test('scanned PDF chunks send only their pages to OCR and duplicate requests share a lease', async () => {
   const { PDFDocument } = await import('pdf-lib');
   const g = guest();
   const up = await directUpload(g, makePdf(Array.from({ length: 6 }, () => [])), 'scanned-long.pdf');
-  const created = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'scanned-long.pdf', mimeType: 'application/pdf' }] }));
+  const created = await call(
+    '/jobs',
+    json(g, { items: [{ path: up.body.path, filename: 'scanned-long.pdf', mimeType: 'application/pdf' }] }),
+  );
   const id = created.body.job.id;
   const itemId = created.body.job.items[0].id;
   const counts = [];
-  setGeminiClient({ models: { async generateContent(req) {
-    const part = req.contents[0].parts.find(p => p.inlineData);
-    counts.push((await PDFDocument.load(Buffer.from(part.inlineData.data, 'base64'))).getPageCount());
-    await new Promise(r => setTimeout(r, 100));
-    return { text: JSON.stringify(invoice) };
-  } } });
+  setGeminiClient({
+    models: {
+      async generateContent(req) {
+        const part = req.contents[0].parts.find(p => p.inlineData);
+        counts.push((await PDFDocument.load(Buffer.from(part.inlineData.data, 'base64'))).getPageCount());
+        await new Promise(r => setTimeout(r, 100));
+        return { text: JSON.stringify(invoice) };
+      },
+    },
+  });
   try {
     await Promise.all([1, 2].map(() => call(`/jobs/${id}/items/${itemId}/process`, { method: 'POST', headers: g })));
     assert.deepEqual(counts, [5]);
@@ -298,15 +425,24 @@ test('scanned PDF chunks send only their pages to OCR and duplicate requests sha
     const doc = (await call(`/documents/${job.items[0].documentId}`, { headers: g })).body;
     assert.equal(doc.pageCount, 6);
     assert.equal(doc.ocrUsed, true);
-  } finally { setGeminiClient(null); }
+  } finally {
+    setGeminiClient(null);
+  }
 });
 
 test('an OCR outage retries the uploaded PDF without losing its completed page checkpoint', async () => {
   const g = guest();
   // A short unique marker keeps this scan separate from the preceding test's
   // cached blank PDF while remaining below the usable text-layer threshold.
-  const up = await directUpload(g, makePdf(Array.from({ length: 6 }, () => [`retry ${Math.random()}`])), 'retry-scanned.pdf');
-  const created = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'retry-scanned.pdf', mimeType: 'application/pdf' }] }));
+  const up = await directUpload(
+    g,
+    makePdf(Array.from({ length: 6 }, () => [`retry ${Math.random()}`])),
+    'retry-scanned.pdf',
+  );
+  const created = await call(
+    '/jobs',
+    json(g, { items: [{ path: up.body.path, filename: 'retry-scanned.pdf', mimeType: 'application/pdf' }] }),
+  );
   const processPath = `/jobs/${created.body.job.id}/items/${created.body.job.items[0].id}/process`;
   try {
     setGeminiClient(fakeGemini([{ json: invoice }]));
@@ -319,32 +455,52 @@ test('an OCR outage retries the uploaded PDF without losing its completed page c
     assert.equal(outage.body.job.items[0].stage, 'retrying');
     assert.equal(outage.body.job.items[0].retryStage, 'extracting');
     assert.ok(outage.body.job.items[0].lastError);
-    assert.equal(outage.body.job.items[0].pageProgress.pagesCompleted, 5, 'keep completed-page progress during a retry');
+    assert.equal(
+      outage.body.job.items[0].pageProgress.pagesCompleted,
+      5,
+      'keep completed-page progress during a retry',
+    );
     assert.ok(!outage.body.job.items[0].error, 'a recoverable outage does not fail the upload');
 
-    setGeminiClient(fakeGemini([{ json: { ...invoice, entities: [{ type: 'ORG', value: 'Recovered page', page: 1 }] } }]));
+    setGeminiClient(
+      fakeGemini([{ json: { ...invoice, entities: [{ type: 'ORG', value: 'Recovered page', page: 1 }] } }]),
+    );
     const recovered = await call(processPath, { method: 'POST', headers: g });
     assert.equal(recovered.body.job.items[0].status, 'done');
     const doc = await call(`/documents/${recovered.body.job.items[0].documentId}`, { headers: g });
     assert.equal(doc.body.pageCount, 6);
-    assert.equal(doc.body.entities.find(e => e.value === 'Recovered page').page, 6, 'only the unfinished page is retried');
+    assert.equal(
+      doc.body.entities.find(e => e.value === 'Recovered page').page,
+      6,
+      'only the unfinished page is retried',
+    );
     assert.equal((await call('/documents', { headers: g })).body.documents.length, 1);
-  } finally { setGeminiClient(null); }
+  } finally {
+    setGeminiClient(null);
+  }
 });
 
 test('invalid AI credentials are reported accurately and do not repeatedly process the file', async () => {
   const g = guest();
   const up = await directUpload(g, makePdf([[]]), 'auth-scan.pdf');
-  const created = await call('/jobs', json(g, { items: [{ path: up.body.path, filename: 'auth-scan.pdf', mimeType: 'application/pdf' }] }));
+  const created = await call(
+    '/jobs',
+    json(g, { items: [{ path: up.body.path, filename: 'auth-scan.pdf', mimeType: 'application/pdf' }] }),
+  );
   const fake = fakeGemini([{ error: { status: 403, message: 'PERMISSION_DENIED' } }]);
   setGeminiClient(fake);
   try {
-    const result = await call(`/jobs/${created.body.job.id}/items/${created.body.job.items[0].id}/process`, { method: 'POST', headers: g });
+    const result = await call(`/jobs/${created.body.job.id}/items/${created.body.job.items[0].id}/process`, {
+      method: 'POST',
+      headers: g,
+    });
     assert.equal(result.body.job.items[0].status, 'failed');
     assert.equal(result.body.job.items[0].errorStage, 'extracting');
     assert.match(result.body.job.items[0].error, /credentials.*rejected/);
     assert.equal(fake.calls.length, 1);
-  } finally { setGeminiClient(null); }
+  } finally {
+    setGeminiClient(null);
+  }
 });
 
 test('a temporary storage download outage retries the same stored object', async t => {
@@ -356,13 +512,23 @@ test('a temporary storage download outage retries the same stored object', async
   setGeminiClient(fakeGemini([{ json: invoice }]));
   try {
     const bytes = invoicePdf();
-    const sign = await call('/uploads/sign', json(g, { filename: 'retry-download.pdf', mimeType: 'application/pdf', size: bytes.length }));
+    const sign = await call(
+      '/uploads/sign',
+      json(g, { filename: 'retry-download.pdf', mimeType: 'application/pdf', size: bytes.length }),
+    );
     await fetch(sign.body.uploadUrl, { method: 'PUT', headers: sign.body.headers, body: bytes });
-    const created = await call('/jobs', json(g, { items: [{ path: sign.body.path, filename: 'retry-download.pdf', mimeType: 'application/pdf' }] }));
+    const created = await call(
+      '/jobs',
+      json(g, { items: [{ path: sign.body.path, filename: 'retry-download.pdf', mimeType: 'application/pdf' }] }),
+    );
     let downloads = 0;
     const originalFetch = globalThis.fetch;
     t.mock.method(globalThis, 'fetch', (url, init) => {
-      if (String(url).startsWith(`${sb.url}/storage/v1/object/documents/`) && init?.method === 'GET' && ++downloads <= 3) {
+      if (
+        String(url).startsWith(`${sb.url}/storage/v1/object/documents/`) &&
+        init?.method === 'GET' &&
+        ++downloads <= 3
+      ) {
         return Promise.resolve(new Response('temporary outage', { status: 503 }));
       }
       return originalFetch(url, init);
@@ -402,9 +568,15 @@ test('the API upload relay reuses an owned signed target and respects the Vercel
   try {
     const bytes = Buffer.concat([invoicePdf(), Buffer.alloc(5 * 1024 * 1024, 32)]);
     process.env.VERCEL = '1';
-    const sign = await call('/uploads/sign', json(g, { filename: 'relay.pdf', mimeType: 'application/pdf', size: bytes.length }));
+    const sign = await call(
+      '/uploads/sign',
+      json(g, { filename: 'relay.pdf', mimeType: 'application/pdf', size: bytes.length }),
+    );
     process.env.VERCEL = '';
-    const local = await call('/uploads/sign', json(g, { filename: 'relay.pdf', mimeType: 'application/pdf', size: bytes.length }));
+    const local = await call(
+      '/uploads/sign',
+      json(g, { filename: 'relay.pdf', mimeType: 'application/pdf', size: bytes.length }),
+    );
     assert.equal(local.body.mode, 'direct', 'avoid the browser DNS hop locally');
     assert.equal(local.body.maxBytes, 50 * 1024 * 1024);
     assert.equal(maxDirectUploadBytes(), local.body.maxBytes);
@@ -416,11 +588,18 @@ test('the API upload relay reuses an owned signed target and respects the Vercel
     assert.equal(fallback.body.driver, 'supabase');
     assert.equal(sb.objects.size, 1, 'reuse the same object instead of storing a duplicate');
     assert.deepEqual(sb.objects.get(`documents/${sign.body.path}`).data, bytes);
-    assert.equal((await relay(guest(), bytes, sign.body.path)).status, 403, 'another owner cannot overwrite the target');
+    assert.equal(
+      (await relay(guest(), bytes, sign.body.path)).status,
+      403,
+      'another owner cannot overwrite the target',
+    );
     assert.equal((await relay(g, bytes, `${sign.body.path}/../../other`)).status, 403);
 
     process.env.VERCEL = '1';
-    const production = await call('/uploads/sign', json(g, { filename: 'relay.pdf', mimeType: 'application/pdf', size: bytes.length }));
+    const production = await call(
+      '/uploads/sign',
+      json(g, { filename: 'relay.pdf', mimeType: 'application/pdf', size: bytes.length }),
+    );
     assert.equal(production.body.maxBytes, 50 * 1024 * 1024, 'direct-to-storage still accepts large files');
     assert.equal(production.body.directMaxBytes, 4 * 1024 * 1024, 'the API relay observes the serverless body limit');
     const tooLarge = await relay(g, bytes, sign.body.path);
@@ -447,14 +626,20 @@ test('local uploads accept 50 MB without Supabase, including privacy mode', asyn
       assert.equal(health.body.uploadLimitMb, 50);
       const maxBytes = 50 * 1024 * 1024;
       const bytes = Buffer.concat([invoicePdf(), Buffer.alloc(maxBytes, 32)]).subarray(0, maxBytes);
-      const target = await call('/uploads/sign', json(headers, { filename: 'large.pdf', mimeType: 'application/pdf', size: bytes.length }));
+      const target = await call(
+        '/uploads/sign',
+        json(headers, { filename: 'large.pdf', mimeType: 'application/pdf', size: bytes.length }),
+      );
       assert.equal(target.status, 200);
       assert.equal(target.body.mode, 'direct');
       assert.equal(target.body.maxBytes, maxBytes);
       const uploaded = await directUpload(headers, bytes, 'large.pdf');
       assert.equal(uploaded.status, 200, JSON.stringify(uploaded.body));
       assert.equal(uploaded.body.size, maxBytes);
-      const oversized = await call('/uploads/sign', json(headers, { filename: 'huge.pdf', mimeType: 'application/pdf', size: maxBytes + 1 }));
+      const oversized = await call(
+        '/uploads/sign',
+        json(headers, { filename: 'huge.pdf', mimeType: 'application/pdf', size: maxBytes + 1 }),
+      );
       assert.equal(oversized.status, 413);
       assert.match(oversized.body.error, /50 MB/);
       const rejected = await directUpload(headers, Buffer.concat([bytes, Buffer.from(' ')]), 'huge.pdf');
@@ -462,7 +647,10 @@ test('local uploads accept 50 MB without Supabase, including privacy mode', asyn
       assert.match(rejected.body.error, /50 MB/);
     }
     process.env.VERCEL = '1';
-    const deployed = await call('/uploads/sign', json(guest(), { filename: 'large.pdf', mimeType: 'application/pdf', size: 5 * 1024 * 1024 }));
+    const deployed = await call(
+      '/uploads/sign',
+      json(guest(), { filename: 'large.pdf', mimeType: 'application/pdf', size: 5 * 1024 * 1024 }),
+    );
     assert.equal(deployed.status, 413, 'Vercel still needs direct-to-storage for large files');
   } finally {
     if (previousVercel === undefined) delete process.env.VERCEL;

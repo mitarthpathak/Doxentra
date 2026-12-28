@@ -42,7 +42,11 @@ export const maxDirectUploadBytes = () => (!process.env.VERCEL ? MAX_STORED_UPLO
 const MAX_MONGO_DOCUMENT_BYTES = 15 * 1024 * 1024;
 const mongoBucket = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'uploadedFiles' });
 
-const safeName = name => String(name || 'file').replace(/[^\w.-]+/g, '_').replace(/^\.+/, '').slice(-80) || 'file';
+const safeName = name =>
+  String(name || 'file')
+    .replace(/[^\w.-]+/g, '_')
+    .replace(/^\.+/, '')
+    .slice(-80) || 'file';
 
 /** A new, unguessable object path under the owner's prefix. */
 export function newObjectPath(ownerPrefix, filename) {
@@ -56,15 +60,23 @@ let bucketReady = null;
 function ensureBucket() {
   if (!bucketReady) {
     const { bucket } = env();
-    bucketReady = sb('POST', '/bucket', { body: { id: bucket, name: bucket, public: false, file_size_limit: MAX_STORED_UPLOAD_BYTES } })
+    bucketReady = sb('POST', '/bucket', {
+      body: { id: bucket, name: bucket, public: false, file_size_limit: MAX_STORED_UPLOAD_BYTES },
+    })
       .catch(err => {
         if (!/already exists|409|Duplicate/i.test(`${err.status} ${err.body || err.message}`)) {
           bucketReady = null;
           throw err;
         }
         // An existing bucket must also be private and enforce the upload cap.
-        return sb('PUT', `/bucket/${encodeURIComponent(bucket)}`, { body: { public: false, file_size_limit: MAX_STORED_UPLOAD_BYTES } });
-      }).catch(err => { bucketReady = null; throw err; });
+        return sb('PUT', `/bucket/${encodeURIComponent(bucket)}`, {
+          body: { public: false, file_size_limit: MAX_STORED_UPLOAD_BYTES },
+        });
+      })
+      .catch(err => {
+        bucketReady = null;
+        throw err;
+      });
   }
   return bucketReady;
 }
@@ -73,7 +85,7 @@ function ensureBucket() {
 const memFiles = new Map();
 const privateFiles = new Map();
 const memoryUsage = { deep: 0, privacy: 0 };
-const memoryFiles = () => isPrivacyMode() ? privateFiles : memFiles;
+const memoryFiles = () => (isPrivacyMode() ? privateFiles : memFiles);
 function memPut(path, data, mimeType) {
   const files = memoryFiles();
   const mode = isPrivacyMode() ? 'privacy' : 'deep';
@@ -106,7 +118,11 @@ export async function createUploadTarget({ ownerPrefix, filename, mimeType }) {
     path,
     uploadUrl: signed.toString(),
     method: 'PUT',
-    headers: { 'content-type': mimeType || 'application/octet-stream', 'x-upsert': 'false', ...(anonKey ? { apikey: anonKey } : {}) },
+    headers: {
+      'content-type': mimeType || 'application/octet-stream',
+      'x-upsert': 'false',
+      ...(anonKey ? { apikey: anonKey } : {}),
+    },
     maxBytes: MAX_STORED_UPLOAD_BYTES,
     directMaxBytes: maxDirectUploadBytes(),
   };
@@ -117,7 +133,10 @@ export async function putObject(path, data, mimeType) {
   const driver = storageDriver();
   if (driver === 'supabase') {
     await ensureBucket();
-    await sb('POST', `/object/${env().bucket}/${encodePath(path)}`, { body: data, headers: { 'content-type': mimeType || 'application/octet-stream', 'x-upsert': 'true' } });
+    await sb('POST', `/object/${env().bucket}/${encodePath(path)}`, {
+      body: data,
+      headers: { 'content-type': mimeType || 'application/octet-stream', 'x-upsert': 'true' },
+    });
   } else if (driver === 'mongo') {
     if (data.length > MAX_MONGO_DOCUMENT_BYTES) {
       const bucket = mongoBucket();
@@ -125,7 +144,11 @@ export async function putObject(path, data, mimeType) {
       await pipeline(Readable.from([data]), bucket.openUploadStreamWithId(path, path, { metadata: { mimeType } }));
       await StoredFileModel.deleteOne({ _id: path });
     } else {
-      await StoredFileModel.updateOne({ _id: path }, { $set: { data, mimeType, size: data.length, createdAt: new Date() } }, { upsert: true });
+      await StoredFileModel.updateOne(
+        { _id: path },
+        { $set: { data, mimeType, size: data.length, createdAt: new Date() } },
+        { upsert: true },
+      );
       const bucket = mongoBucket();
       if (await bucket.find({ _id: path }).hasNext()) await bucket.delete(path);
     }
@@ -141,11 +164,12 @@ export async function getObject(ref, { deadline } = {}) {
   if (!path) return null;
   if (driver !== 'memory') forbidCloud();
   try {
-    if (driver === 'supabase') return await sb('GET', `/object/${env().bucket}/${encodePath(path)}`, { raw: true, deadline });
+    if (driver === 'supabase')
+      return await sb('GET', `/object/${env().bucket}/${encodePath(path)}`, { raw: true, deadline });
     if (driver === 'mongo') {
       if (mongoose.connection.readyState !== 1) return null;
       const doc = await StoredFileModel.findById(path).lean();
-      if (doc) return Buffer.from(Buffer.isBuffer(doc.data) ? doc.data : doc.data.buffer ?? doc.data);
+      if (doc) return Buffer.from(Buffer.isBuffer(doc.data) ? doc.data : (doc.data.buffer ?? doc.data));
       const bucket = mongoBucket();
       if (!(await bucket.find({ _id: path }).hasNext())) return null;
       const chunks = [];
@@ -164,7 +188,9 @@ export async function signedReadUrl(ref) {
   if (!process.env.VERCEL) return null;
   if (ref?.driver !== 'supabase' || !supabaseConfigured()) return null;
   const { url, bucket } = env();
-  const data = await sb('POST', `/object/sign/${bucket}/${encodePath(ref.path)}`, { body: { expiresIn: SIGNED_READ_TTL_S } });
+  const data = await sb('POST', `/object/sign/${bucket}/${encodePath(ref.path)}`, {
+    body: { expiresIn: SIGNED_READ_TTL_S },
+  });
   return `${url}/storage/v1${data.signedURL || data.signedUrl}`;
 }
 
@@ -177,8 +203,7 @@ export async function deleteObject(ref) {
       await StoredFileModel.deleteOne({ _id: ref.path });
       const bucket = mongoBucket();
       if (await bucket.find({ _id: ref.path }).hasNext()) await bucket.delete(ref.path);
-    }
-    else {
+    } else {
       const files = memoryFiles();
       const mode = isPrivacyMode() ? 'privacy' : 'deep';
       if (files.has(ref.path)) memoryUsage[mode] -= files.get(ref.path).data.length;

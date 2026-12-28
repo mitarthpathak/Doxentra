@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FORMATS, asciiDigits, cleanValue, isValidPhone, matchesFormat, normalizePhone, normalizeValue, parseAmount, parseDate, parseNumber } from '../lib/normalize.js';
+import {
+  FORMATS,
+  asciiDigits,
+  cleanValue,
+  isValidPhone,
+  matchesFormat,
+  normalizePhone,
+  normalizeValue,
+  parseAmount,
+  parseDate,
+  parseNumber,
+} from '../lib/normalize.js';
 
 test('parseDate reads Indian day-first dates and common written forms', () => {
   assert.equal(parseDate('12/03/2024'), '2024-03-12');
@@ -58,7 +69,11 @@ test('cleanValue maps "nothing" answers to null', () => {
 
 test('normalizeValue per field type and matchesFormat', () => {
   assert.equal(normalizeValue({ type: 'date' }, '12/03/2024'), '2024-03-12');
-  assert.equal(normalizeValue({ type: 'date' }, 'twelfth of March', '2024-03-12'), '2024-03-12', 'falls back to the model value');
+  assert.equal(
+    normalizeValue({ type: 'date' }, 'twelfth of March', '2024-03-12'),
+    '2024-03-12',
+    'falls back to the model value',
+  );
   assert.equal(normalizeValue({ type: 'amount' }, 'Rs. 1,180.00'), 1180);
   assert.equal(normalizeValue({ type: 'id', format: 'gstin' }, '27 abcde1234f1z5'), '27ABCDE1234F1Z5');
   assert.equal(normalizeValue({ type: 'email' }, 'Office@Example.COM'), 'office@example.com');

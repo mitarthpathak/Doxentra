@@ -8,13 +8,20 @@ const number = (value, fallback, min, max) => {
 
 /** Read per request so configuration is testable and can be changed on restart. */
 export function ocrConfig(env = process.env) {
-  const confidenceThreshold = number(env.OCR_CONFIDENCE_THRESHOLD, 0.80, 0, 1);
+  const confidenceThreshold = number(env.OCR_CONFIDENCE_THRESHOLD, 0.8, 0, 1);
   return {
     enabled: env.OCR_CROSSCHECK_ENABLED !== '0',
     // Consensus review is optional. A failed secondary engine must not erase
     // a successful primary OCR reading in the normal upload flow.
     strictReview: env.OCR_STRICT_REVIEW_ENABLED === '1',
-    engines: [...new Set((env.OCR_ENGINES || 'tesseract,paddle').split(',').map(s => s.trim().toLowerCase()).filter(Boolean))],
+    engines: [
+      ...new Set(
+        (env.OCR_ENGINES || 'tesseract,paddle')
+          .split(',')
+          .map(s => s.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ],
     confidenceThreshold,
     digitThreshold: Math.max(confidenceThreshold, number(env.OCR_DIGIT_CONFIDENCE_THRESHOLD, 0.95, 0, 1)),
     fuzzyThreshold: number(env.OCR_FUZZY_THRESHOLD, 0.92, 0.5, 1),
@@ -26,7 +33,11 @@ export function ocrConfig(env = process.env) {
 }
 
 /** Configuration participates in the cache key, without storing credentials. */
-export const ocrConfigHash = config => crypto.createHash('sha256').update(JSON.stringify(config)).digest('hex').slice(0, 16);
-export const digitSensitive = field => ['amount', 'number', 'date', 'id', 'phone'].includes(field.type) ||
-  /account|phone|mobile|amount|total|date|number|_id$/.test(field.key) || /\d/.test(field.value || '');
-export const fieldThreshold = (field, config) => digitSensitive(field) ? config.digitThreshold : config.confidenceThreshold;
+export const ocrConfigHash = config =>
+  crypto.createHash('sha256').update(JSON.stringify(config)).digest('hex').slice(0, 16);
+export const digitSensitive = field =>
+  ['amount', 'number', 'date', 'id', 'phone'].includes(field.type) ||
+  /account|phone|mobile|amount|total|date|number|_id$/.test(field.key) ||
+  /\d/.test(field.value || '');
+export const fieldThreshold = (field, config) =>
+  digitSensitive(field) ? config.digitThreshold : config.confidenceThreshold;

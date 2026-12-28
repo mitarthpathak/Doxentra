@@ -28,7 +28,10 @@ export async function connectDB() {
   if (!connectPromise && Date.now() - lastFailAt < RETRY_AFTER_MS) return false;
   if (!connectPromise) {
     connectPromise = mongoose
-      .connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000, ...(fallbackLookup ? { lookup: fallbackLookup } : {}) })
+      .connect(process.env.MONGO_URI, {
+        serverSelectionTimeoutMS: 8000,
+        ...(fallbackLookup ? { lookup: fallbackLookup } : {}),
+      })
       .then(() => {
         console.log('[DB] MongoDB connected');
         return true;
@@ -58,12 +61,12 @@ const useMongo = () => !isPrivacyMode() && mongoose.connection.readyState === 1;
 const memGraphs = [];
 const memPackets = [];
 const privateMemPackets = [];
-const packetStore = () => isPrivacyMode() ? privateMemPackets : memPackets;
+const packetStore = () => (isPrivacyMode() ? privateMemPackets : memPackets);
 const privatememGraphs = [];
-const memGraphsStore = () => isPrivacyMode() ? privatememGraphs : memGraphs;
+const memGraphsStore = () => (isPrivacyMode() ? privatememGraphs : memGraphs);
 const memUsers = [];
 const privatememUsers = [];
-const memUsersStore = () => isPrivacyMode() ? privatememUsers : memUsers;
+const memUsersStore = () => (isPrivacyMode() ? privatememUsers : memUsers);
 const newId = () => crypto.randomBytes(12).toString('hex');
 const clone = v => JSON.parse(JSON.stringify(v));
 
@@ -92,8 +95,11 @@ export async function createUser(data) {
 export async function updateUser(id, patch, { newSessions = false } = {}) {
   if (useMongo()) {
     if (!mongoose.isValidObjectId(id)) return null;
-    return UserModel.findByIdAndUpdate(id, { $set: patch, ...(newSessions ? { $inc: { tokenVersion: 1 } } : {}) },
-      { returnDocument: 'after', runValidators: true }).lean();
+    return UserModel.findByIdAndUpdate(
+      id,
+      { $set: patch, ...(newSessions ? { $inc: { tokenVersion: 1 } } : {}) },
+      { returnDocument: 'after', runValidators: true },
+    ).lean();
   }
   const user = await findUserById(id);
   if (!user) return null;
@@ -118,21 +124,39 @@ export async function findAiGraphByHash(contentHash) {
 
 export async function findUserGraphByHash(contentHash, userId) {
   if (useMongo()) return GraphModel.findOne({ contentHash, userId, source: 'ai' }).lean();
-  return memGraphsStore().find(g => g.contentHash === contentHash && String(g.userId) === String(userId) && g.source === 'ai') || null;
+  return (
+    memGraphsStore().find(
+      g => g.contentHash === contentHash && String(g.userId) === String(userId) && g.source === 'ai',
+    ) || null
+  );
 }
 
 // ─── Document extractions (cached by file hash + extraction version) ─
 // Failed OCR engines are transient infrastructure failures, not reusable
 // verification results. A new upload must give those engines another attempt.
-const ocrEnginesAvailable = doc => !doc.extraction?.ocr?.pages?.some(page =>
-  page.engines?.some(engine => engine.status === 'failed'));
+const ocrEnginesAvailable = doc =>
+  !doc.extraction?.ocr?.pages?.some(page => page.engines?.some(engine => engine.status === 'failed'));
 const healthyOcrCache = { 'extraction.ocr.pages.engines.status': { $ne: 'failed' } };
 
 export async function findExtractionByHash(fileHash, version, ocrConfigHash) {
-  const match = g => g.fileHash === fileHash && g.extractionVersion === version && g.source === 'ai' && g.extraction &&
-    ocrEnginesAvailable(g) && (ocrConfigHash == null || g.ocrConfigHash === ocrConfigHash);
+  const match = g =>
+    g.fileHash === fileHash &&
+    g.extractionVersion === version &&
+    g.source === 'ai' &&
+    g.extraction &&
+    ocrEnginesAvailable(g) &&
+    (ocrConfigHash == null || g.ocrConfigHash === ocrConfigHash);
   if (useMongo()) {
-    return GraphModel.findOne({ fileHash, extractionVersion: version, source: 'ai', extraction: { $ne: null }, ...healthyOcrCache, ...(ocrConfigHash ? { ocrConfigHash } : {}) }).sort({ createdAt: -1 }).lean();
+    return GraphModel.findOne({
+      fileHash,
+      extractionVersion: version,
+      source: 'ai',
+      extraction: { $ne: null },
+      ...healthyOcrCache,
+      ...(ocrConfigHash ? { ocrConfigHash } : {}),
+    })
+      .sort({ createdAt: -1 })
+      .lean();
   }
   return [...memGraphsStore()].reverse().find(match) || null;
 }
@@ -141,10 +165,32 @@ export async function findExtractionByHash(fileHash, version, ocrConfigHash) {
 export async function findUserExtractionByHash(fileHash, version, owner, ocrConfigHash) {
   if (!owner) return null;
   if (useMongo()) {
-    return GraphModel.findOne({ $and: [{ fileHash, extractionVersion: version, source: 'ai', extraction: { $ne: null }, ...healthyOcrCache, ...(ocrConfigHash ? { ocrConfigHash } : {}) }, ownerFilter(owner)] }).lean();
+    return GraphModel.findOne({
+      $and: [
+        {
+          fileHash,
+          extractionVersion: version,
+          source: 'ai',
+          extraction: { $ne: null },
+          ...healthyOcrCache,
+          ...(ocrConfigHash ? { ocrConfigHash } : {}),
+        },
+        ownerFilter(owner),
+      ],
+    }).lean();
   }
-  return memGraphsStore().find(g => g.fileHash === fileHash && g.extractionVersion === version && g.source === 'ai' &&
-    g.extraction && ocrEnginesAvailable(g) && memOwned(g, owner) && (ocrConfigHash == null || g.ocrConfigHash === ocrConfigHash)) || null;
+  return (
+    memGraphsStore().find(
+      g =>
+        g.fileHash === fileHash &&
+        g.extractionVersion === version &&
+        g.source === 'ai' &&
+        g.extraction &&
+        ocrEnginesAvailable(g) &&
+        memOwned(g, owner) &&
+        (ocrConfigHash == null || g.ocrConfigHash === ocrConfigHash),
+    ) || null
+  );
 }
 
 export async function saveGraph(doc) {
@@ -166,15 +212,23 @@ function ownerFilter(owner) {
 }
 function memOwned(g, owner) {
   if (!owner._id && owner.guestId) return !g.userId && g.guestId === owner.guestId;
-  return String(g.userId) === String(owner._id) || (!g.userId && !g.guestId && g.userEmail && g.userEmail === owner.email);
+  return (
+    String(g.userId) === String(owner._id) || (!g.userId && !g.guestId && g.userEmail && g.userEmail === owner.email)
+  );
 }
 
 /** Saved concept maps (extraction-only documents have no graph). */
 export async function listGraphs(user, limit = 50) {
   if (useMongo()) {
-    return GraphModel.find({ $and: [ownerFilter(user), { graph: { $ne: null } }] }).sort({ createdAt: -1 }).limit(limit).lean();
+    return GraphModel.find({ $and: [ownerFilter(user), { graph: { $ne: null } }] })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
   }
-  return memGraphsStore().filter(g => g.graph && memOwned(g, user)).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
+  return memGraphsStore()
+    .filter(g => g.graph && memOwned(g, user))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, limit);
 }
 
 // ─── Documents (records with an extraction) ─────────────────────────
@@ -184,9 +238,14 @@ export async function listDocuments(user, limit = 100) {
   if (useMongo()) {
     return GraphModel.find({ $and: [ownerFilter(user), hasExtraction] })
       .select('-extraction.rawTextByPage')
-      .sort({ createdAt: -1 }).limit(limit).lean();
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
   }
-  return memGraphsStore().filter(g => g.extraction && memOwned(g, user)).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
+  return memGraphsStore()
+    .filter(g => g.extraction && memOwned(g, user))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, limit);
 }
 
 export async function getDocument(id, user) {
@@ -200,8 +259,11 @@ export async function getDocument(id, user) {
 /** Several of an owner's documents by id, in no particular order. */
 export async function getDocuments(ids, owner) {
   if (useMongo()) {
-    return GraphModel.find({ $and: [{ _id: { $in: ids.filter(id => mongoose.isValidObjectId(id)) } }, ownerFilter(owner), hasExtraction] })
-      .select('-extraction.rawTextByPage').lean();
+    return GraphModel.find({
+      $and: [{ _id: { $in: ids.filter(id => mongoose.isValidObjectId(id)) } }, ownerFilter(owner), hasExtraction],
+    })
+      .select('-extraction.rawTextByPage')
+      .lean();
   }
   const wanted = new Set(ids.map(String));
   return memGraphsStore().filter(g => wanted.has(String(g._id)) && g.extraction && memOwned(g, owner));
@@ -211,11 +273,15 @@ export async function getDocuments(ids, owner) {
 export async function saveFieldBoxes(id, owner, locations) {
   if (!locations.length) return;
   if (useMongo()) {
-    await GraphModel.bulkWrite(locations.map((location, index) => ({ updateOne: {
-      filter: { _id: id, ...ownerFilter(owner) },
-      update: { $set: { [`extraction.fields.$[field${index}].box`]: location.box } },
-      arrayFilters: [{ [`field${index}.key`]: location.key, [`field${index}.value`]: location.value }],
-    } })));
+    await GraphModel.bulkWrite(
+      locations.map((location, index) => ({
+        updateOne: {
+          filter: { _id: id, ...ownerFilter(owner) },
+          update: { $set: { [`extraction.fields.$[field${index}].box`]: location.box } },
+          arrayFilters: [{ [`field${index}.key`]: location.key, [`field${index}.value`]: location.value }],
+        },
+      })),
+    );
     return;
   }
   const doc = memGraphsStore().find(g => String(g._id) === String(id) && memOwned(g, owner));
@@ -244,8 +310,13 @@ export async function updateDocument(id, user, patch, { audit, auditLength } = {
 }
 
 export async function createPacket(owner, data) {
-  const packet = { title: data.title, documentIds: data.documentIds, policyId: data.policyId || null,
-    ...(!owner._id ? { userId: null, guestId: owner.guestId } : { userId: owner._id }), updatedAt: new Date() };
+  const packet = {
+    title: data.title,
+    documentIds: data.documentIds,
+    policyId: data.policyId || null,
+    ...(!owner._id ? { userId: null, guestId: owner.guestId } : { userId: owner._id }),
+    updatedAt: new Date(),
+  };
   if (useMongo()) return (await PacketModel.create(packet)).toObject();
   const saved = { _id: newId(), createdAt: new Date(), ...clone(packet) };
   packetStore().push(saved);
@@ -254,17 +325,29 @@ export async function createPacket(owner, data) {
 
 export async function listPackets(owner, limit = 100) {
   if (useMongo()) return PacketModel.find(ownerFilter(owner)).sort({ updatedAt: -1 }).limit(limit).lean(); // 0: all
-  return packetStore().filter(p => memOwned(p, owner)).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  return packetStore()
+    .filter(p => memOwned(p, owner))
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
 export async function getPacket(id, owner) {
-  if (useMongo()) return mongoose.isValidObjectId(id) ? PacketModel.findOne({ $and: [{ _id: id }, ownerFilter(owner)] }).lean() : null;
+  if (useMongo())
+    return mongoose.isValidObjectId(id)
+      ? PacketModel.findOne({ $and: [{ _id: id }, ownerFilter(owner)] }).lean()
+      : null;
   return packetStore().find(p => String(p._id) === String(id) && memOwned(p, owner)) || null;
 }
 
 export async function updatePacket(id, owner, patch) {
   const fields = { ...patch, updatedAt: new Date() };
-  if (useMongo()) return mongoose.isValidObjectId(id) ? PacketModel.findOneAndUpdate({ $and: [{ _id: id }, ownerFilter(owner)] }, { $set: fields }, { returnDocument: 'after' }).lean() : null;
+  if (useMongo())
+    return mongoose.isValidObjectId(id)
+      ? PacketModel.findOneAndUpdate(
+          { $and: [{ _id: id }, ownerFilter(owner)] },
+          { $set: fields },
+          { returnDocument: 'after' },
+        ).lean()
+      : null;
   const packet = await getPacket(id, owner);
   if (!packet) return null;
   Object.assign(packet, clone(fields));
@@ -272,7 +355,11 @@ export async function updatePacket(id, owner, patch) {
 }
 
 export async function deletePacket(id, owner) {
-  if (useMongo()) return mongoose.isValidObjectId(id) && (await PacketModel.deleteOne({ $and: [{ _id: id }, ownerFilter(owner)] })).deletedCount > 0;
+  if (useMongo())
+    return (
+      mongoose.isValidObjectId(id) &&
+      (await PacketModel.deleteOne({ $and: [{ _id: id }, ownerFilter(owner)] })).deletedCount > 0
+    );
   const store = packetStore();
   const index = store.findIndex(p => String(p._id) === String(id) && memOwned(p, owner));
   if (index === -1) return false;
@@ -313,8 +400,14 @@ export async function searchCandidates(user, { q, type, from, to } = {}) {
       // Glossary translations as extra terms (the text index matches any term).
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
       const search = [...new Set([...words, ...words.flatMap(translationsOf)])].join(' ');
-      const hits = await GraphModel.find({ $and: [...and, { $text: { $search: search } }] }, { score: { $meta: 'textScore' } })
-        .sort({ score: { $meta: 'textScore' } }).limit(100).lean().catch(err => {
+      const hits = await GraphModel.find(
+        { $and: [...and, { $text: { $search: search } }] },
+        { score: { $meta: 'textScore' } },
+      )
+        .sort({ score: { $meta: 'textScore' } })
+        .limit(100)
+        .lean()
+        .catch(err => {
           console.error('[DB] text search failed, ranking in memory:', err.message);
           return [];
         });
@@ -334,9 +427,17 @@ export async function searchCandidates(user, { q, type, from, to } = {}) {
 export async function claimGuestDocuments(guestId, user) {
   if (!guestId || !user?._id) return 0;
   if (useMongo()) {
-    const res = await GraphModel.updateMany({ guestId, userId: null }, { $set: { userId: user._id }, $unset: { guestId: '' } });
-    await JobModel.updateMany({ guestId, userId: null }, { $set: { userId: user._id }, $unset: { guestId: '' } }).catch(() => {});
-    await PacketModel.updateMany({ guestId, userId: null }, { $set: { userId: user._id }, $unset: { guestId: '' } }).catch(() => {});
+    const res = await GraphModel.updateMany(
+      { guestId, userId: null },
+      { $set: { userId: user._id }, $unset: { guestId: '' } },
+    );
+    await JobModel.updateMany({ guestId, userId: null }, { $set: { userId: user._id }, $unset: { guestId: '' } }).catch(
+      () => {},
+    );
+    await PacketModel.updateMany(
+      { guestId, userId: null },
+      { $set: { userId: user._id }, $unset: { guestId: '' } },
+    ).catch(() => {});
     return res.modifiedCount || 0;
   }
   let n = 0;
@@ -354,7 +455,10 @@ export async function claimGuestDocuments(guestId, user) {
     }
   }
   for (const packet of packetStore()) {
-    if (!packet.userId && packet.guestId === guestId) { packet.userId = user._id; delete packet.guestId; }
+    if (!packet.userId && packet.guestId === guestId) {
+      packet.userId = user._id;
+      delete packet.guestId;
+    }
   }
   return n;
 }
@@ -362,10 +466,13 @@ export async function claimGuestDocuments(guestId, user) {
 /** Every record of an owner: documents and concept maps, newest first. */
 export async function listAllRecords(owner) {
   if (useMongo()) return GraphModel.find(ownerFilter(owner)).sort({ createdAt: -1 }).lean();
-  return memGraphsStore().filter(g => memOwned(g, owner)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return memGraphsStore()
+    .filter(g => memOwned(g, owner))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 
-const jobFiles = jobs => jobs.flatMap(j => (j.items || []).map(i => ({ path: i.storagePath, driver: i.storageDriver })));
+const jobFiles = jobs =>
+  jobs.flatMap(j => (j.items || []).map(i => ({ path: i.storagePath, driver: i.storageDriver })));
 
 /**
  * Delete everything an owner stored: documents, concept maps, cases and jobs.
@@ -377,7 +484,10 @@ export async function deleteOwnerData(owner) {
   const byId = owner._id ? { userId: owner._id } : { userId: null, guestId: owner.guestId };
   if (!owner._id && !owner.guestId) throw new Error('deleteOwnerData needs an owner');
   const files = new Map();
-  const note = refs => refs.forEach(f => { if (f?.path) files.set(f.path, f); });
+  const note = refs =>
+    refs.forEach(f => {
+      if (f?.path) files.set(f.path, f);
+    });
   if (useMongo()) {
     const [records, jobs] = await Promise.all([
       GraphModel.find(ownerFilter(owner)).select('file').lean(),
@@ -387,7 +497,10 @@ export async function deleteOwnerData(owner) {
     note(jobFiles(jobs));
     // Jobs first: a worker whose job is gone stops instead of saving a document.
     await JobModel.deleteMany(byId);
-    const [graphs, packets] = await Promise.all([GraphModel.deleteMany(ownerFilter(owner)), PacketModel.deleteMany(byId)]);
+    const [graphs, packets] = await Promise.all([
+      GraphModel.deleteMany(ownerFilter(owner)),
+      PacketModel.deleteMany(byId),
+    ]);
     return { documents: graphs.deletedCount, packets: packets.deletedCount, files: [...files.values()] };
   }
   const take = store => {
@@ -412,7 +525,7 @@ export async function countFileReferences(path) {
 // ─── Jobs (async extraction, see jobs.js) ───────────────────────────
 const memJobs = new Map();
 const privatememJobs = new Map();
-const memJobsStore = () => isPrivacyMode() ? privatememJobs : memJobs;
+const memJobsStore = () => (isPrivacyMode() ? privatememJobs : memJobs);
 
 export async function createJob(job) {
   if (useMongo()) return (await JobModel.create(job)).toObject();
@@ -441,11 +554,28 @@ export async function leaseJobItem(jobId, itemId, leaseMs) {
   const until = new Date(now.getTime() + leaseMs);
   if (useMongo()) {
     return JobModel.findOneAndUpdate(
-      { _id: jobId, items: { $elemMatch: { id: itemId, $and: [
-        { $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] },
-        { $or: [{ status: 'queued' }, { status: 'running', leaseUntil: { $lt: now } }] },
-      ] } } },
-      { $set: { 'items.$.status': 'running', 'items.$.leaseUntil': until, 'items.$.startedAt': now, 'items.$.nextAttemptAt': null, updatedAt: now }, $inc: { 'items.$.attempts': 1 } },
+      {
+        _id: jobId,
+        items: {
+          $elemMatch: {
+            id: itemId,
+            $and: [
+              { $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] },
+              { $or: [{ status: 'queued' }, { status: 'running', leaseUntil: { $lt: now } }] },
+            ],
+          },
+        },
+      },
+      {
+        $set: {
+          'items.$.status': 'running',
+          'items.$.leaseUntil': until,
+          'items.$.startedAt': now,
+          'items.$.nextAttemptAt': null,
+          updatedAt: now,
+        },
+        $inc: { 'items.$.attempts': 1 },
+      },
       { returnDocument: 'after' },
     ).lean();
   }
@@ -454,7 +584,13 @@ export async function leaseJobItem(jobId, itemId, leaseMs) {
   if (!item) return null;
   if (item.nextAttemptAt && new Date(item.nextAttemptAt) > now) return null;
   if (!(item.status === 'queued' || (item.status === 'running' && new Date(item.leaseUntil) < now))) return null;
-  Object.assign(item, { status: 'running', leaseUntil: until, startedAt: now, nextAttemptAt: null, attempts: (item.attempts || 0) + 1 });
+  Object.assign(item, {
+    status: 'running',
+    leaseUntil: until,
+    startedAt: now,
+    nextAttemptAt: null,
+    attempts: (item.attempts || 0) + 1,
+  });
   j.updatedAt = now;
   return clone(j);
 }
@@ -464,12 +600,25 @@ export async function updateJobItem(jobId, itemId, patch, { leaseUntil } = {}) {
   const now = new Date();
   if (useMongo()) {
     const set = Object.fromEntries(Object.entries(patch).map(([k, v]) => [`items.$.${k}`, v]));
-    return JobModel.findOneAndUpdate({ _id: jobId, items: { $elemMatch: { id: itemId, ...(leaseUntil ? { leaseUntil: new Date(leaseUntil), status: 'running' } : {}) } } }, { $set: { ...set, updatedAt: now } }, { returnDocument: 'after' }).lean();
+    return JobModel.findOneAndUpdate(
+      {
+        _id: jobId,
+        items: {
+          $elemMatch: { id: itemId, ...(leaseUntil ? { leaseUntil: new Date(leaseUntil), status: 'running' } : {}) },
+        },
+      },
+      { $set: { ...set, updatedAt: now } },
+      { returnDocument: 'after' },
+    ).lean();
   }
   const j = memJobsStore().get(String(jobId));
   const item = j?.items.find(i => i.id === itemId);
   if (!item) return null;
-  if (leaseUntil && (item.status !== 'running' || new Date(item.leaseUntil).getTime() !== new Date(leaseUntil).getTime())) return null;
+  if (
+    leaseUntil &&
+    (item.status !== 'running' || new Date(item.leaseUntil).getTime() !== new Date(leaseUntil).getTime())
+  )
+    return null;
   Object.assign(item, clone(patch));
   j.updatedAt = now;
   return clone(j);

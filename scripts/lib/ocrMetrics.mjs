@@ -1,14 +1,18 @@
 import { asciiDigits, compactId, parseAmount, parseDate, parseNumber } from '../../server/lib/normalize.js';
 
-const text = value => asciiDigits(String(value ?? '').normalize('NFKC')).toLowerCase().replace(/\s+/g, ' ').trim();
+const text = value =>
+  asciiDigits(String(value ?? '').normalize('NFKC'))
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 const words = value => text(value).match(/[\p{L}\p{N}\p{M}]+/gu) || [];
 
 export function editDistance(a, b) {
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];
-    for (let j = 1; j <= b.length; j++) row[j] = Math.min(row[j - 1] + 1, previous[j] + 1,
-      previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    for (let j = 1; j <= b.length; j++)
+      row[j] = Math.min(row[j - 1] + 1, previous[j] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
     previous = row;
   }
   return previous[b.length];
@@ -39,34 +43,73 @@ export function measureFields(extraction, expected) {
     const alternatives = Array.isArray(truth) ? truth : [truth];
     const actual = field?.value ?? '';
     const comparisons = alternatives.map(value => {
-      const chars = [...text(value)], tokens = words(value);
-      return { expected: value, characterEdits: editDistance(chars, [...text(actual)]), characterCount: chars.length,
-        wordEdits: editDistance(tokens, words(actual)), wordCount: tokens.length };
+      const chars = [...text(value)],
+        tokens = words(value);
+      return {
+        expected: value,
+        characterEdits: editDistance(chars, [...text(actual)]),
+        characterCount: chars.length,
+        wordEdits: editDistance(tokens, words(actual)),
+        wordCount: tokens.length,
+      };
     });
-    const best = comparisons.sort((a, b) => a.characterEdits / Math.max(1, a.characterCount) - b.characterEdits / Math.max(1, b.characterCount))[0];
-    return { key, actual: field?.value ?? null, ...best, correct: alternatives.some(value => fieldMatches(value, field)),
-      emitted: field?.value != null, needsReview: field?.status === 'needs_review' };
+    const best = comparisons.sort(
+      (a, b) => a.characterEdits / Math.max(1, a.characterCount) - b.characterEdits / Math.max(1, b.characterCount),
+    )[0];
+    return {
+      key,
+      actual: field?.value ?? null,
+      ...best,
+      correct: alternatives.some(value => fieldMatches(value, field)),
+      emitted: field?.value != null,
+      needsReview: field?.status === 'needs_review',
+    };
   });
   const sum = key => fields.reduce((n, f) => n + Number(f[key]), 0);
-  const correct = sum('correct'), emitted = sum('emitted');
-  return { total: fields.length, correct, emitted, pending: sum('needsReview'), characterEdits: sum('characterEdits'),
-    characterCount: sum('characterCount'), wordEdits: sum('wordEdits'), wordCount: sum('wordCount'),
+  const correct = sum('correct'),
+    emitted = sum('emitted');
+  return {
+    total: fields.length,
+    correct,
+    emitted,
+    pending: sum('needsReview'),
+    characterEdits: sum('characterEdits'),
+    characterCount: sum('characterCount'),
+    wordEdits: sum('wordEdits'),
+    wordCount: sum('wordCount'),
     fieldAccuracy: fields.length ? correct / fields.length : null,
-    emittedAccuracy: emitted ? correct / emitted : null, coverage: fields.length ? emitted / fields.length : null,
+    emittedAccuracy: emitted ? correct / emitted : null,
+    coverage: fields.length ? emitted / fields.length : null,
     cer: sum('characterCount') ? sum('characterEdits') / sum('characterCount') : null,
     wer: sum('wordCount') ? sum('wordEdits') / sum('wordCount') : null,
-    extraFields: (extraction?.fields || []).filter(f => f.value != null && !(f.key in expected.fields)).length, fields };
+    extraFields: (extraction?.fields || []).filter(f => f.value != null && !(f.key in expected.fields)).length,
+    fields,
+  };
 }
 
 export function summarizeStages(rows, stages) {
-  return Object.fromEntries(stages.map(stage => {
-    const runs = rows.filter(row => row.stage === stage);
-    const sum = key => runs.reduce((n, row) => n + row[key], 0);
-    const total = sum('total'), emitted = sum('emitted');
-    return [stage, { runs: runs.length, failures: runs.filter(row => row.error).length, total, correct: sum('correct'), emitted,
-      pending: sum('pending'), fieldAccuracy: total ? sum('correct') / total : null,
-      emittedAccuracy: emitted ? sum('correct') / emitted : null, coverage: total ? emitted / total : null,
-      cer: sum('characterCount') ? sum('characterEdits') / sum('characterCount') : null,
-      wer: sum('wordCount') ? sum('wordEdits') / sum('wordCount') : null }];
-  }));
+  return Object.fromEntries(
+    stages.map(stage => {
+      const runs = rows.filter(row => row.stage === stage);
+      const sum = key => runs.reduce((n, row) => n + row[key], 0);
+      const total = sum('total'),
+        emitted = sum('emitted');
+      return [
+        stage,
+        {
+          runs: runs.length,
+          failures: runs.filter(row => row.error).length,
+          total,
+          correct: sum('correct'),
+          emitted,
+          pending: sum('pending'),
+          fieldAccuracy: total ? sum('correct') / total : null,
+          emittedAccuracy: emitted ? sum('correct') / emitted : null,
+          coverage: total ? emitted / total : null,
+          cer: sum('characterCount') ? sum('characterEdits') / sum('characterCount') : null,
+          wer: sum('wordCount') ? sum('wordEdits') / sum('wordCount') : null,
+        },
+      ];
+    }),
+  );
 }

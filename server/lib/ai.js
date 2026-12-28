@@ -12,13 +12,21 @@ const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-flash-li
 // Pin the fast extraction model: the latest Lite alias can move to a slower
 // or overloaded release independently of this app. Keep that alias as backup.
 const EXTRACTION_MODELS = process.env.GEMINI_MODEL ? MODELS : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-const modelList = value => value.split(',').map(model => model.trim()).filter(Boolean);
-export const visionModelList = (env = process.env) => [...new Set([
-  ...modelList(env.GEMINI_VISION_MODEL || env.GEMINI_MODEL || 'gemini-3.5-flash-lite'),
-  ...modelList(env.GEMINI_VISION_BACKUP_MODEL || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite'),
-])];
+const modelList = value =>
+  value
+    .split(',')
+    .map(model => model.trim())
+    .filter(Boolean);
+export const visionModelList = (env = process.env) => [
+  ...new Set([
+    ...modelList(env.GEMINI_VISION_MODEL || env.GEMINI_MODEL || 'gemini-3.5-flash-lite'),
+    ...modelList(env.GEMINI_VISION_BACKUP_MODEL || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite'),
+  ]),
+];
 const VISION_MODELS = visionModelList();
-const REASONING_MODELS = modelList(process.env.GEMINI_REASONING_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite');
+const REASONING_MODELS = modelList(
+  process.env.GEMINI_REASONING_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite',
+);
 
 // Gemini Flash has a very large context window, so a single call covers
 // ~150 pages of text. Anything beyond this is trimmed.
@@ -124,7 +132,8 @@ const fileOwners = new WeakMap();
 const poolFor = () => injectedPool || getGeminiPool();
 function requirePool() {
   const pool = poolFor();
-  if (!pool.entries.length) throw Object.assign(new Error('Gemini API keys are not configured on the server'), { code: 'NO_API_KEY' });
+  if (!pool.entries.length)
+    throw Object.assign(new Error('Gemini API keys are not configured on the server'), { code: 'NO_API_KEY' });
   return pool;
 }
 export function setGeminiClient(fake) {
@@ -132,8 +141,13 @@ export function setGeminiClient(fake) {
   noThinkingConfig.clear();
 }
 /** Tests only: inject independent clients to exercise pooling without network. */
-export function setGeminiPool(pool) { injectedPool = pool; noThinkingConfig.clear(); }
-export function isAiConfigured() { return Boolean(poolFor().entries.length); }
+export function setGeminiPool(pool) {
+  injectedPool = pool;
+  noThinkingConfig.clear();
+}
+export function isAiConfigured() {
+  return Boolean(poolFor().entries.length);
+}
 
 /** Reserve round-robin slots before asynchronous rendering can reorder pages. */
 export function reserveGeminiPageSlots(count) {
@@ -141,9 +155,12 @@ export function reserveGeminiPageSlots(count) {
   const pool = requirePool();
   const readyModel = VISION_MODELS.find(model => pool.available(model).length);
   if (!readyModel) {
-    if (pool.entries.every(e => e.disabled)) throw Object.assign(new Error('Gemini credentials were rejected'), { status: 403 });
+    if (pool.entries.every(e => e.disabled))
+      throw Object.assign(new Error('Gemini credentials were rejected'), { status: 403 });
     throw Object.assign(new Error('Gemini Vision keys are waiting for quota reset'), {
-      status: 429, code: 'AI_QUOTA_EXHAUSTED', retryAt: pool.nextReadyAt(VISION_MODELS),
+      status: 429,
+      code: 'AI_QUOTA_EXHAUSTED',
+      retryAt: pool.nextReadyAt(VISION_MODELS),
     });
   }
   return Array.from({ length: count }, () => {
@@ -158,8 +175,13 @@ const MAX_ATTEMPT_MS = 40_000;
 
 const isOverloaded = err => {
   const status = err?.status;
-  return status === 429 || status === 500 || status === 503 || status === 504 ||
-    /overloaded|RESOURCE_EXHAUSTED|UNAVAILABLE/i.test(String(err?.message || ''));
+  return (
+    status === 429 ||
+    status === 500 ||
+    status === 503 ||
+    status === 504 ||
+    /overloaded|RESOURCE_EXHAUSTED|UNAVAILABLE/i.test(String(err?.message || ''))
+  );
 };
 
 function isRetryable(err) {
@@ -180,23 +202,40 @@ function thinkingConfigFor(model) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Structured generation with model fallback and immediate 429 key failover. */
-export async function generateStructured({ parts, schema, temperature = 0, deadline = Date.now() + 48_000, parse, tag = 'AI', keySlot }) {
+export async function generateStructured({
+  parts,
+  schema,
+  temperature = 0,
+  deadline = Date.now() + 48_000,
+  parse,
+  tag = 'AI',
+  keySlot,
+}) {
   forbidCloud();
   const pool = requirePool();
   const fastExtraction = tag === 'Extract' || tag.startsWith('Gemini.Stage');
-  const selectedModels = ['Gemini.Stage1', 'Gemini.Stage3'].includes(tag) ? VISION_MODELS
-    : tag === 'Gemini.Stage2' ? REASONING_MODELS : fastExtraction ? EXTRACTION_MODELS : MODELS;
+  const selectedModels = ['Gemini.Stage1', 'Gemini.Stage3'].includes(tag)
+    ? VISION_MODELS
+    : tag === 'Gemini.Stage2'
+      ? REASONING_MODELS
+      : fastExtraction
+        ? EXTRACTION_MODELS
+        : MODELS;
   // Vision tries the primary model on ready keys, then a configured backup if
   // those attempts time out or the provider is overloaded.
   const models = selectedModels;
   const owner = parts.map(part => fileOwners.get(part)).find(Boolean);
   const available = model => pool.available(model).filter(e => !owner || e === owner);
   const order = models.filter(model => available(model).length);
-  const quotaError = () => Object.assign(new Error('All ready Gemini keys are waiting for quota reset'), {
-    status: 429, code: 'AI_QUOTA_EXHAUSTED', retryAt: pool.nextReadyAt(models, owner) || Date.now() + 60_000,
-  });
+  const quotaError = () =>
+    Object.assign(new Error('All ready Gemini keys are waiting for quota reset'), {
+      status: 429,
+      code: 'AI_QUOTA_EXHAUSTED',
+      retryAt: pool.nextReadyAt(models, owner) || Date.now() + 60_000,
+    });
   if (!order.length) {
-    if (pool.entries.every(e => e.disabled)) throw Object.assign(new Error('Gemini credentials were rejected'), { status: 403 });
+    if (pool.entries.every(e => e.disabled))
+      throw Object.assign(new Error('Gemini credentials were rejected'), { status: 403 });
     throw quotaError();
   }
   let lastErr;
@@ -209,22 +248,32 @@ export async function generateStructured({ parts, schema, temperature = 0, deadl
     while (available(model).some(e => !tried.has(e.id))) {
       const remaining = deadline - Date.now();
       if (remaining < 4000) break;
-      const preferredId = Number.isInteger(keySlot) ? pool.entries[((keySlot % pool.entries.length) + pool.entries.length) % pool.entries.length]?.id : undefined;
+      const preferredId = Number.isInteger(keySlot)
+        ? pool.entries[((keySlot % pool.entries.length) + pool.entries.length) % pool.entries.length]?.id
+        : undefined;
       const entry = owner || pool.take(model, tried, preferredId);
       if (!entry || tried.has(entry.id)) break;
       tried.add(entry.id);
       const controller = new AbortController();
-      const backupPending = available(model).some(e => !tried.has(e.id)) || order.some(m => m !== model && available(m).length);
+      const backupPending =
+        available(model).some(e => !tried.has(e.id)) || order.some(m => m !== model && available(m).length);
       // Once we reach the second key, give it a usable window on the fast model
       // rather than reserving most of its budget for moving model aliases.
-      const reserve = remaining >= 9000 && backupPending && !(tag.startsWith('Gemini.Stage') && tried.size > 1)
-        ? Math.min(fastExtraction ? 8000 : 20_000, Math.floor(remaining * 0.45)) : 0;
+      const reserve =
+        remaining >= 9000 && backupPending && !(tag.startsWith('Gemini.Stage') && tried.size > 1)
+          ? Math.min(fastExtraction ? 8000 : 20_000, Math.floor(remaining * 0.45))
+          : 0;
       // Bound the first OCR model so a timeout on one key plus an overload on
       // another still leaves a useful window for the backup vision model.
       const primaryVisionWithBackup = tag === 'Gemini.Stage1' && order.length > 1 && model === order[0];
       const attemptCap = primaryVisionWithBackup ? 12_000 : fastExtraction ? 15_000 : MAX_ATTEMPT_MS;
       const timer = setTimeout(() => controller.abort(), Math.min(remaining - reserve, attemptCap));
-      const config = { responseMimeType: 'application/json', responseJsonSchema: schema, temperature, abortSignal: controller.signal };
+      const config = {
+        responseMimeType: 'application/json',
+        responseJsonSchema: schema,
+        temperature,
+        abortSignal: controller.signal,
+      };
       const thinkingConfig = thinkingConfigFor(model);
       if (thinkingConfig) config.thinkingConfig = thinkingConfig;
       try {
@@ -234,16 +283,24 @@ export async function generateStructured({ parts, schema, temperature = 0, deadl
         console.log(`[${tag}] ${entry.id} ${res.modelVersion || model} answered in ${Date.now() - started}ms`);
         return { ...parsed, model: res.modelVersion || model };
       } catch (caught) {
-        const err = controller.signal.aborted && (caught?.name === 'AbortError' || caught?.code === 20)
-          ? Object.assign(new Error('Gemini request timed out'), { code: 'AI_TIMEOUT', cause: caught }) : caught;
+        const err =
+          controller.signal.aborted && (caught?.name === 'AbortError' || caught?.code === 20)
+            ? Object.assign(new Error('Gemini request timed out'), { code: 'AI_TIMEOUT', cause: caught })
+            : caught;
         lastErr = err;
         // Provider errors can contain request data; never log keys or document text.
         console.error(`[${tag}] ${entry.id} ${model} failed: ${err?.status || err?.code || err?.name || 'error'}`);
         if (err?.status === 400 && config.thinkingConfig && /thinking|budget|level/i.test(String(err.message))) {
-          noThinkingConfig.add(model); tried.delete(entry.id); continue;
+          noThinkingConfig.add(model);
+          tried.delete(entry.id);
+          continue;
         }
         if (err instanceof SyntaxError || ['EMPTY_GRAPH', 'BAD_AI_OUTPUT'].includes(err?.code)) {
-          if (++badOutputs > 1) throw Object.assign(new Error('The AI returned an unreadable answer twice.'), { code: 'BAD_AI_OUTPUT', cause: err });
+          if (++badOutputs > 1)
+            throw Object.assign(new Error('The AI returned an unreadable answer twice.'), {
+              code: 'BAD_AI_OUTPUT',
+              cause: err,
+            });
           attempts.push(model);
           continue;
         }
@@ -252,7 +309,11 @@ export async function generateStructured({ parts, schema, temperature = 0, deadl
           // No sleep: try the next ready key immediately, before changing models.
           continue;
         }
-        if ([401, 403].includes(Number(err?.status)) || (Number(err?.status) === 400 && /API_KEY_INVALID|API key not valid|invalid.*key/i.test(String(err?.message || '')))) {
+        if (
+          [401, 403].includes(Number(err?.status)) ||
+          (Number(err?.status) === 400 &&
+            /API_KEY_INVALID|API key not valid|invalid.*key/i.test(String(err?.message || '')))
+        ) {
           entry.disabled = true;
           if (available(model).some(e => !tried.has(e.id))) continue;
           // A valid key may still be cooling; let the job wait instead of failing.
@@ -271,7 +332,9 @@ export async function generateStructured({ parts, schema, temperature = 0, deadl
         }
         if (!isRetryable(err)) throw err;
         break; // transient outage: next model, bounded by the same deadline
-      } finally { clearTimeout(timer); }
+      } finally {
+        clearTimeout(timer);
+      }
     }
     if (deadline - Date.now() < 4000) break;
   }
@@ -292,7 +355,8 @@ export async function filePart({ data, mimeType }, { deadline } = {}) {
   if (data.length <= MAX_INLINE_FILE_BYTES) return { inlineData: { mimeType, data: data.toString('base64') } };
   const entry = requirePool().take('__files__');
   const ai = entry.client;
-  if (!ai.files?.upload) throw Object.assign(new Error('File is too large for the AI service.'), { code: 'FILE_TOO_LARGE' });
+  if (!ai.files?.upload)
+    throw Object.assign(new Error('File is too large for the AI service.'), { code: 'FILE_TOO_LARGE' });
   const started = Date.now();
   let file = await ai.files.upload({ file: new Blob([data], { type: mimeType }), config: { mimeType } });
   // PDFs are processed asynchronously by the Files API before they can be used.
@@ -300,7 +364,8 @@ export async function filePart({ data, mimeType }, { deadline } = {}) {
     await sleep(1000);
     file = await ai.files.get({ name: file.name });
   }
-  if (file.state === 'FAILED') throw Object.assign(new Error('The AI service could not read this file.'), { code: 'FILE_FAILED' });
+  if (file.state === 'FAILED')
+    throw Object.assign(new Error('The AI service could not read this file.'), { code: 'FILE_FAILED' });
   console.log(`[AI] uploaded ${Math.round(data.length / 1024)} KB to the Files API in ${Date.now() - started}ms`);
   const part = { fileData: { fileUri: file.uri, mimeType: file.mimeType || mimeType } };
   fileOwners.set(part, entry);
@@ -356,7 +421,9 @@ function closeTruncatedJson(raw) {
  * Throws SyntaxError when it cannot be repaired.
  */
 export function parseJson(text) {
-  const raw = String(text || '').replace(/```(?:json)?/g, '').trim();
+  const raw = String(text || '')
+    .replace(/```(?:json)?/g, '')
+    .trim();
   const candidates = [raw];
   const start = raw.indexOf('{');
   if (start > 0) candidates.push(raw.slice(start));
@@ -415,7 +482,8 @@ export function normalizeResult(parsed) {
   }
 
   // Exactly one root.
-  let root = nodes.find(n => n.type === 'major' && !byId.has(n.parentId)) || nodes.find(n => n.type === 'major') || nodes[0];
+  let root =
+    nodes.find(n => n.type === 'major' && !byId.has(n.parentId)) || nodes.find(n => n.type === 'major') || nodes[0];
   root.type = 'major';
   root.parentId = null;
   for (const n of nodes) {
@@ -431,7 +499,10 @@ export function normalizeResult(parsed) {
     const seen = new Set([n.id]);
     let cur = byId.get(n.parentId);
     while (cur && cur.parentId) {
-      if (seen.has(cur.id)) { n.parentId = root.id; break; }
+      if (seen.has(cur.id)) {
+        n.parentId = root.id;
+        break;
+      }
       seen.add(cur.id);
       cur = byId.get(cur.parentId);
     }
@@ -442,7 +513,10 @@ export function normalizeResult(parsed) {
   const depthOf = n => {
     let d = 0;
     let cur = n;
-    while (cur.parentId && d < 10) { cur = byId.get(cur.parentId); d++; }
+    while (cur.parentId && d < 10) {
+      cur = byId.get(cur.parentId);
+      d++;
+    }
     return d;
   };
   for (const n of nodes) n.type = depthTypes[Math.min(depthOf(n), 3)];
@@ -493,12 +567,14 @@ export function normalizeResult(parsed) {
  * Offline fallback when the AI is unavailable: a frequency-based tree built
  * from the document's most common terms.
  */
-const STOPWORDS = new Set((
-  'about above after again against because before being below between could doing during ' +
-  'further having other their there these those through under until where which while would should itself ' +
-  'yourself themselves within without also however therefore thus since using used based among each every ' +
-  'shall might first second third another figure table chapter section page pages example'
-).split(' '));
+const STOPWORDS = new Set(
+  (
+    'about above after again against because before being below between could doing during ' +
+    'further having other their there these those through under until where which while would should itself ' +
+    'yourself themselves within without also however therefore thus since using used based among each every ' +
+    'shall might first second third another figure table chapter section page pages example'
+  ).split(' '),
+);
 
 export function buildFallbackGraph(text) {
   const freq = new Map();
@@ -506,33 +582,57 @@ export function buildFallbackGraph(text) {
     if (STOPWORDS.has(w)) continue;
     freq.set(w, (freq.get(w) || 0) + 1);
   }
-  const top = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([w]) => w);
+  const top = [...freq.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 25)
+    .map(([w]) => w);
   const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
 
   const nodes = [];
   if (top.length === 0) top.push('document');
-  const root = { id: 'f0', label: cap(top[0]), type: 'major', importance: 10, parentId: null,
-    desc: `Most frequent key term in the document ("${top[0]}").` };
+  const root = {
+    id: 'f0',
+    label: cap(top[0]),
+    type: 'major',
+    importance: 10,
+    parentId: null,
+    desc: `Most frequent key term in the document ("${top[0]}").`,
+  };
   nodes.push(root);
   const headers = top.slice(1, 5);
   const rest = top.slice(5);
-  headers.forEach((w, i) => {
-    nodes.push({ id: `f${nodes.length}`, label: cap(w), type: 'header', importance: 8, parentId: root.id,
-      desc: `Recurring term "${w}" found through frequency analysis.` });
+  headers.forEach(w => {
+    nodes.push({
+      id: `f${nodes.length}`,
+      label: cap(w),
+      type: 'header',
+      importance: 8,
+      parentId: root.id,
+      desc: `Recurring term "${w}" found through frequency analysis.`,
+    });
   });
   const headerNodes = nodes.slice(1);
   rest.forEach((w, i) => {
     const parent = headerNodes.length ? headerNodes[i % headerNodes.length] : root;
-    nodes.push({ id: `f${nodes.length}`, label: cap(w), type: parent === root ? 'header' : 'sub-topic',
-      importance: 5, parentId: parent.id, desc: `Related term "${w}" found through frequency analysis.` });
+    nodes.push({
+      id: `f${nodes.length}`,
+      label: cap(w),
+      type: parent === root ? 'header' : 'sub-topic',
+      importance: 5,
+      parentId: parent.id,
+      desc: `Related term "${w}" found through frequency analysis.`,
+    });
   });
-  const edges = nodes.filter(n => n.parentId).map(n => ({ source: n.parentId, target: n.id, label: 'related', importance: 5 }));
+  const edges = nodes
+    .filter(n => n.parentId)
+    .map(n => ({ source: n.parentId, target: n.id, label: 'related', importance: 5 }));
 
   return {
     graph: { nodes, edges },
     metadata: {
       title: cap(top[0]),
-      description: 'AI analysis was unavailable, so this map was built from the most frequent terms in the document. Try uploading again later for a full AI analysis.',
+      description:
+        'AI analysis was unavailable, so this map was built from the most frequent terms in the document. Try uploading again later for a full AI analysis.',
       complexity: 5,
       category: 'General Study',
       roadmap: [

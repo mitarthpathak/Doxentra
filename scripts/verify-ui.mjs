@@ -27,7 +27,17 @@ const shot = async (name, opts = {}) => {
 };
 const nav = label => page.locator('header nav button', { hasText: new RegExp(`^${label}$`) }).click();
 const fileInput = () => page.getByTestId('file-input');
-const asUpload = f => ({ name: path.basename(f), mimeType: /\.png$/i.test(f) ? 'image/png' : /\.jpe?g$/i.test(f) ? 'image/jpeg' : /\.webp$/i.test(f) ? 'image/webp' : 'application/pdf', buffer: readFileSync(f) });
+const asUpload = f => ({
+  name: path.basename(f),
+  mimeType: /\.png$/i.test(f)
+    ? 'image/png'
+    : /\.jpe?g$/i.test(f)
+      ? 'image/jpeg'
+      : /\.webp$/i.test(f)
+        ? 'image/webp'
+        : 'application/pdf',
+  buffer: readFileSync(f),
+});
 
 // 1. Signed out: upload one document -> result view.
 step = 'upload';
@@ -36,7 +46,11 @@ await nav('Upload');
 await fileInput().setInputFiles(asUpload(files[0]));
 await page.getByTestId('document-screen').waitFor({ timeout: 60_000 });
 check('upload opens the result view', true);
-check('document type badge', await page.getByTestId('doc-type-badge').isVisible(), await page.getByTestId('doc-type-badge').innerText());
+check(
+  'document type badge',
+  await page.getByTestId('doc-type-badge').isVisible(),
+  await page.getByTestId('doc-type-badge').innerText(),
+);
 check('summary shown', (await page.getByTestId('doc-summary').innerText()).length > 20);
 const rows = await page.getByTestId('field-row').count();
 check('field rows with confidence chips', rows > 3, `${rows} rows`);
@@ -47,22 +61,36 @@ await shot('result-desktop');
 step = 'source';
 await page.getByTestId('field-row').first().click();
 await page.getByTestId('source-panel').waitFor();
-check('source panel opens with quote and page', (await page.locator('[data-testid="source-panel"] blockquote').count()) === 1 && /page \d/i.test(await page.getByTestId('source-panel').innerText()));
+check(
+  'source panel opens with quote and page',
+  (await page.locator('[data-testid="source-panel"] blockquote').count()) === 1 &&
+    /page \d/i.test(await page.getByTestId('source-panel').innerText()),
+);
 await shot('source-panel', { fullPage: false });
 
 // 3. Keyboard: Enter on a field row toggles the source panel.
 await page.getByTestId('field-row').nth(1).focus();
 await page.keyboard.press('Enter');
-check('field row works from the keyboard', await page.getByTestId('field-row').nth(1).getAttribute('aria-pressed') === 'true');
+check(
+  'field row works from the keyboard',
+  (await page.getByTestId('field-row').nth(1).getAttribute('aria-pressed')) === 'true',
+);
 
 // 4. Export (signed out: formats the result on screen).
 step = 'export';
 for (const format of ['JSON', 'CSV']) {
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: `Export ${format}` }).click()]);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: `Export ${format}` }).click(),
+  ]);
   const target = `${out}/export-signed-out.${format.toLowerCase()}`;
   await download.saveAs(target);
   const body = readFileSync(target, 'utf8');
-  check(`export ${format} (signed out)`, format === 'JSON' ? JSON.parse(body).fields.length > 0 : /^﻿?section,key,label/.test(body), download.suggestedFilename());
+  check(
+    `export ${format} (signed out)`,
+    format === 'JSON' ? JSON.parse(body).fields.length > 0 : /^﻿?section,key,label/.test(body),
+    download.suggestedFilename(),
+  );
 }
 
 // 5. Mobile layout of the result view.
@@ -81,21 +109,33 @@ await page.setViewportSize({ width: 1440, height: 900 });
 // 6. Sign up, then multi-file upload.
 step = 'signup';
 const email = `ui${Date.now()}@example.com`;
-const signup = await page.request.post(`${WEB}/api/auth/signup`, { data: { email, password: 'secret12', phone: '9876543210', age: 21 } });
+const signup = await page.request.post(`${WEB}/api/auth/signup`, {
+  data: { email, password: 'secret12', phone: '9876543210', age: 21 },
+});
 await page.evaluate(t => localStorage.setItem('doxentra_token', t), (await signup.json()).token);
 await page.reload();
 step = 'multi-upload';
 await nav('Upload');
 await fileInput().setInputFiles(files.map(asUpload));
 await page.getByTestId('document-screen').waitFor({ timeout: 120_000 });
-const chips = await page.locator('[data-testid="document-screen"] button[aria-pressed]').filter({ hasText: /\.(pdf|png|jpe?g|webp)$/i }).count();
+const chips = await page
+  .locator('[data-testid="document-screen"] button[aria-pressed]')
+  .filter({ hasText: /\.(pdf|png|jpe?g|webp)$/i })
+  .count();
 // The switcher also lists documents opened earlier in this session.
-check('multi-file upload: one result per file', chips >= files.length || files.length === 1, `${chips} documents in this session`);
+check(
+  'multi-file upload: one result per file',
+  chips >= files.length || files.length === 1,
+  `${chips} documents in this session`,
+);
 await shot('multi-upload');
 
 // 7. Export while signed in (by id).
 step = 'export-signed-in';
-const [csvDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
+const [csvDownload] = await Promise.all([
+  page.waitForEvent('download'),
+  page.getByRole('button', { name: 'Export CSV' }).click(),
+]);
 await csvDownload.saveAs(`${out}/export.csv`);
 check('export CSV (signed in)', /section,key,label/.test(readFileSync(`${out}/export.csv`, 'utf8')));
 
@@ -106,7 +146,11 @@ await page.getByTestId('document-card').first().waitFor();
 const cards = await page.getByTestId('document-card').count();
 const cardText = await page.getByTestId('document-card').first().innerText();
 check('history lists documents', cards >= files.length, `${cards} cards`);
-check('history card shows type, confidence and issues', /%/.test(cardText) && /issue/i.test(cardText), cardText.replace(/\s+/g, ' ').slice(0, 120));
+check(
+  'history card shows type, confidence and issues',
+  /%/.test(cardText) && /issue/i.test(cardText),
+  cardText.replace(/\s+/g, ' ').slice(0, 120),
+);
 await shot('history-documents');
 
 // 9. Search with filters, open a hit -> source panel.
@@ -128,7 +172,10 @@ await page.getByTestId('search-confidence').selectOption('0.8');
 await page.waitForTimeout(900);
 await page.getByTestId('search-confidence').selectOption('');
 await page.waitForTimeout(900);
-const fieldHit = page.getByTestId('search-hit').filter({ hasText: /^Field|Field ·/ }).first();
+const fieldHit = page
+  .getByTestId('search-hit')
+  .filter({ hasText: /^Field|Field ·/ })
+  .first();
 if (await fieldHit.count()) {
   await fieldHit.click();
   await page.getByTestId('source-panel').waitFor({ timeout: 10_000 });

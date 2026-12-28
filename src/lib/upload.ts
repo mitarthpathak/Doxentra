@@ -42,7 +42,13 @@ export interface UploadedFile {
 const POLL_MS = 1200;
 
 /** XMLHttpRequest instead of fetch, for upload progress events. */
-function send(url: string, method: string, headers: Headers | Record<string, string>, body: XMLHttpRequestBodyInit, onProgress: (fraction: number) => void) {
+function send(
+  url: string,
+  method: string,
+  headers: Headers | Record<string, string>,
+  body: XMLHttpRequestBodyInit,
+  onProgress: (fraction: number) => void,
+) {
   return new Promise<{ status: number; text: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, url);
@@ -50,7 +56,8 @@ function send(url: string, method: string, headers: Headers | Record<string, str
     for (const [k, v] of entries) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
-    xhr.onerror = () => reject(new ApiError('Could not reach the server. Check your internet connection and try again.', 0));
+    xhr.onerror = () =>
+      reject(new ApiError('Could not reach the server. Check your internet connection and try again.', 0));
     xhr.send(body);
   });
 }
@@ -60,15 +67,30 @@ const readError = (text: string, status: number, maxBytes: number) => {
     const data = JSON.parse(text);
     return data.error || data.message || `Upload failed (${status}).`;
   } catch {
-    return status === 413 ? `File is too large. Maximum size is ${Math.round(maxBytes / 1024 / 1024)} MB.` : `Upload failed (${status}).`;
+    return status === 413
+      ? `File is too large. Maximum size is ${Math.round(maxBytes / 1024 / 1024)} MB.`
+      : `Upload failed (${status}).`;
   }
 };
 
 type UploadTarget =
-  | { mode: 'supabase'; path: string; uploadUrl: string; method: string; headers: Record<string, string>; maxBytes: number; directMaxBytes?: number }
+  | {
+      mode: 'supabase';
+      path: string;
+      uploadUrl: string;
+      method: string;
+      headers: Record<string, string>;
+      maxBytes: number;
+      directMaxBytes?: number;
+    }
   | { mode: 'direct'; maxBytes: number };
 
-async function uploadThroughApi(file: File, onProgress: (fraction: number) => void, maxBytes: number, path?: string): Promise<string> {
+async function uploadThroughApi(
+  file: File,
+  onProgress: (fraction: number) => void,
+  maxBytes: number,
+  path?: string,
+): Promise<string> {
   const form = new FormData();
   if (path) form.append('path', path);
   form.append('file', file);
@@ -79,7 +101,8 @@ async function uploadThroughApi(file: File, onProgress: (fraction: number) => vo
   } catch {
     /* not JSON */
   }
-  if (res.status >= 300 || !data?.success) throw new ApiError(data?.error || readError(res.text, res.status, maxBytes), res.status);
+  if (res.status >= 300 || !data?.success)
+    throw new ApiError(data?.error || readError(res.text, res.status, maxBytes), res.status);
   return data.path;
 }
 
@@ -90,18 +113,25 @@ export async function uploadToStorage(file: File, onProgress: (fraction: number)
     body: JSON.stringify({ filename: file.name, mimeType: file.type, size: file.size }),
   });
   if (file.size > target.maxBytes) {
-    throw new ApiError(`"${file.name}" is too large. Maximum size is ${Math.round(target.maxBytes / 1024 / 1024)} MB.`, 413);
+    throw new ApiError(
+      `"${file.name}" is too large. Maximum size is ${Math.round(target.maxBytes / 1024 / 1024)} MB.`,
+      413,
+    );
   }
   if (target.mode === 'supabase') {
     try {
       const res = await send(target.uploadUrl, target.method || 'PUT', target.headers, file, onProgress);
-      if (res.status < 200 || res.status >= 300) throw new ApiError(readError(res.text, res.status, target.maxBytes), res.status);
+      if (res.status < 200 || res.status >= 300)
+        throw new ApiError(readError(res.text, res.status, target.maxBytes), res.status);
       return target.path;
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 0) throw err;
       const limit = target.directMaxBytes ?? 4 * 1024 * 1024;
       if (file.size > limit) {
-        throw new ApiError(`Could not reach file storage. Check your connection or try a smaller file (up to ${Math.round(limit / 1024 / 1024)} MB).`, 0);
+        throw new ApiError(
+          `Could not reach file storage. Check your connection or try a smaller file (up to ${Math.round(limit / 1024 / 1024)} MB).`,
+          0,
+        );
       }
       // The API may reach Storage even when the browser's DNS, CORS or
       // network settings block it. Keep the same owned object path.
@@ -141,13 +171,17 @@ export async function pollJob(id: string, onUpdate: (job: Job) => void | Promise
       if (!item.processable || inFlight.has(item.id)) continue;
       inFlight.add(item.id);
       void apiFetch(`/jobs/${encodeURIComponent(id)}/items/${encodeURIComponent(item.id)}/process`, { method: 'POST' })
-        .then(() => { processFailures.delete(item.id); })
+        .then(() => {
+          processFailures.delete(item.id);
+        })
         .catch(err => {
           const count = (processFailures.get(item.id) || 0) + 1;
           processFailures.set(item.id, count);
           if (count >= 5) processingError = err;
         })
-        .finally(() => { inFlight.delete(item.id); });
+        .finally(() => {
+          inFlight.delete(item.id);
+        });
     }
     await new Promise(r => setTimeout(r, POLL_MS));
   }
@@ -201,7 +235,28 @@ export function uploadStepIndex(upload: UploadStatus): number {
   if (stage === 'retrying') stage = upload.retryStage;
   // Keep already-running uploads readable across a frontend hot reload.
   if (!stage) stage = Object.entries(STAGE_TEXT).find(([, text]) => text === upload.subtext)?.[0];
-  return ({ preparing: 0, uploading: 0, storing: 0, queued: 1, queueing: 1, downloading: 1, reading: 2,
-    local_ocr: 2, reading_groq: 2, reading_groq_quota: 2,
-    extracting: 3, local_extract: 3, ocr_crosscheck: 4, ocr_reprocessing: 4, validating: 4, saving: 5, loading_result: 5, done: 5 } as Record<string, number>)[stage || 'uploading'] ?? 0;
+  return (
+    (
+      {
+        preparing: 0,
+        uploading: 0,
+        storing: 0,
+        queued: 1,
+        queueing: 1,
+        downloading: 1,
+        reading: 2,
+        local_ocr: 2,
+        reading_groq: 2,
+        reading_groq_quota: 2,
+        extracting: 3,
+        local_extract: 3,
+        ocr_crosscheck: 4,
+        ocr_reprocessing: 4,
+        validating: 4,
+        saving: 5,
+        loading_result: 5,
+        done: 5,
+      } as Record<string, number>
+    )[stage || 'uploading'] ?? 0
+  );
 }

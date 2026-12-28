@@ -104,9 +104,11 @@ export function classifyTextLayer(pages, pageCount = pages.length) {
   const avgCharsPerPage = Math.round(total / counted);
   const lowTextPages = lengths.map((n, i) => (n < SCANNED_CHARS_PER_PAGE ? i + 1 : 0)).filter(Boolean);
   const textLayer =
-    avgCharsPerPage < SCANNED_CHARS_PER_PAGE ? 'scanned'
-    : lowTextPages.length / counted >= MIXED_PAGE_SHARE ? 'mixed'
-    : 'digital';
+    avgCharsPerPage < SCANNED_CHARS_PER_PAGE
+      ? 'scanned'
+      : lowTextPages.length / counted >= MIXED_PAGE_SHARE
+        ? 'mixed'
+        : 'digital';
   return { avgCharsPerPage, lowTextPages, textLayer };
 }
 
@@ -120,7 +122,9 @@ export function pageTaggedText(pages, maxChars = MAX_PROMPT_TEXT_CHARS, unreadab
       : pages[i] || '(no text layer on this page)';
     const block = `=== PAGE ${i + 1} ===\n${body}\n\n`;
     if (out.length + block.length > maxChars) {
-      out += block.slice(0, Math.max(0, maxChars - out.length)) + `\n[... truncated after page ${i + 1} of ${pages.length} ...]`;
+      out +=
+        block.slice(0, Math.max(0, maxChars - out.length)) +
+        `\n[... truncated after page ${i + 1} of ${pages.length} ...]`;
       break;
     }
     out += block;
@@ -139,16 +143,34 @@ export function pageTaggedText(pages, maxChars = MAX_PROMPT_TEXT_CHARS, unreadab
  */
 export async function prepareDocumentInput({ buffer, kind, mimeType }) {
   if (kind === 'image') {
-    return { mode: 'file', ocrUsed: true, pageCount: 1, pages: [], textLayer: 'none', file: { data: buffer, mimeType } };
+    return {
+      mode: 'file',
+      ocrUsed: true,
+      pageCount: 1,
+      pages: [],
+      textLayer: 'none',
+      file: { data: buffer, mimeType },
+    };
   }
   const pdf = await readPdf(buffer);
   const unreliablePages = [...new Set([...pdf.lowTextPages, ...pdf.garbledPages])].sort((a, b) => a - b);
   const base = {
-    pageCount: pdf.pageCount || 1, pages: pdf.pages, textLayer: pdf.textLayer, avgCharsPerPage: pdf.avgCharsPerPage,
-    garbledPages: pdf.garbledPages, unreliablePages,
+    pageCount: pdf.pageCount || 1,
+    pages: pdf.pages,
+    textLayer: pdf.textLayer,
+    avgCharsPerPage: pdf.avgCharsPerPage,
+    garbledPages: pdf.garbledPages,
+    unreliablePages,
   };
   const file = { data: buffer, mimeType: 'application/pdf' };
-  if (pdf.textLayer === 'scanned') return { ...base, mode: 'file', ocrUsed: true, file, unreliablePages: Array.from({ length: base.pageCount }, (_, i) => i + 1) };
+  if (pdf.textLayer === 'scanned')
+    return {
+      ...base,
+      mode: 'file',
+      ocrUsed: true,
+      file,
+      unreliablePages: Array.from({ length: base.pageCount }, (_, i) => i + 1),
+    };
   const text = pageTaggedText(pdf.pages, MAX_PROMPT_TEXT_CHARS, pdf.garbledPages);
   if ((pdf.textLayer === 'mixed' || pdf.garbledPages.length) && buffer.length <= MAX_INLINE_FILE_BYTES) {
     return { ...base, mode: 'text+file', ocrUsed: true, text, file, lowTextPages: unreliablePages };

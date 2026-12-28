@@ -125,10 +125,8 @@ New passwords need at least 8 characters; older accounts keep working. Changing 
 ## Checks
 
 ```bash
-npm run lint          # TypeScript, strict
-npm run check:icons   # every icon used is in the icon font
-npm test              # server tests; no key or database needed
-npm run build
+npm run check   # formatting, lint, types, icons, server tests and build
+npm test        # server tests only; no key or database needed
 ```
 
 Set `TEST_MONGO_URI` to also run the MongoDB suite. It writes test data, so point it at an empty database.
@@ -145,6 +143,12 @@ npm run test:ui
 
 Benchmarks against the ground truth in `samples/`: `npm run benchmark`, `npm run benchmark:gemini -- --replay --only a,f,g` and `npm run benchmark:ocr -- --replay --only e,f`.
 
+## Contributing
+
+Pick a [good first issue](https://github.com/mitarthpathak/Doxentra/labels/good%20first%20issue) and read [CONTRIBUTING.md](CONTRIBUTING.md). You can run the whole app without an API key. The [developer guide](docs/development.md) explains the code, and [docs](docs/README.md) lists everything else.
+
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report security problems [privately](SECURITY.md).
+
 ## License
 
-ISC License © 2026 Mitarth Pathak
+[ISC License](LICENSE) © 2026 Mitarth Pathak. Bundled fonts and the OCR model have [their own licenses](THIRD_PARTY_NOTICES.md).

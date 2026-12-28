@@ -29,8 +29,22 @@ const SCHEMA = {
   properties: {
     title: { type: 'string' },
     summary: { type: 'string' },
-    fields: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, value: { type: 'string' } }, required: ['key', 'value'] } },
-    pages: { type: 'array', items: { type: 'object', properties: { page: { type: 'integer' }, text: { type: 'string' } }, required: ['page', 'text'] } },
+    fields: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { key: { type: 'string' }, value: { type: 'string' } },
+        required: ['key', 'value'],
+      },
+    },
+    pages: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { page: { type: 'integer' }, text: { type: 'string' } },
+        required: ['page', 'text'],
+      },
+    },
   },
   required: ['title', 'summary', 'fields', 'pages'],
 };
@@ -42,7 +56,8 @@ function sourceOf(extraction, to) {
   const fields = (extraction.fields || [])
     .filter(f => f.value != null && TEXT_TYPES.has(f.type) && needsTranslation(String(f.value), to))
     .map(f => ({ key: f.key, label: f.label, value: String(f.value) }));
-  const pages = (extraction.rawTextByPage || []).slice(0, MAX_PAGES)
+  const pages = (extraction.rawTextByPage || [])
+    .slice(0, MAX_PAGES)
     .map((t, i) => ({ page: i + 1, text: String(t || '').slice(0, MAX_PAGE_CHARS) }))
     .filter(p => p.text.trim() && needsTranslation(p.text, to));
   return { title: extraction.title || '', summary: extraction.summary || '', fields, pages };
@@ -97,13 +112,28 @@ function parseAnswer(text, source) {
   if (!raw || typeof raw.title !== 'string' || typeof raw.summary !== 'string') {
     throw Object.assign(new Error('not a translation'), { code: 'BAD_AI_OUTPUT' });
   }
-  const byKey = new Map((Array.isArray(raw.fields) ? raw.fields : []).filter(f => f && typeof f.value === 'string').map(f => [f.key, f.value.trim()]));
-  const byPage = new Map((Array.isArray(raw.pages) ? raw.pages : []).filter(p => p && typeof p.text === 'string').map(p => [Number(p.page), p.text]));
+  const byKey = new Map(
+    (Array.isArray(raw.fields) ? raw.fields : [])
+      .filter(f => f && typeof f.value === 'string')
+      .map(f => [f.key, f.value.trim()]),
+  );
+  const byPage = new Map(
+    (Array.isArray(raw.pages) ? raw.pages : [])
+      .filter(p => p && typeof p.text === 'string')
+      .map(p => [Number(p.page), p.text]),
+  );
   return {
     title: raw.title.trim().slice(0, 300) || source.title,
     summary: raw.summary.trim().slice(0, 3000) || source.summary,
-    fields: source.fields.map(f => ({ key: f.key, label: f.label, original: f.value, value: (byKey.get(f.key) || f.value).slice(0, 1000) })),
-    pages: source.pages.map(p => ({ page: p.page, text: (byPage.get(p.page) || '').slice(0, MAX_PAGE_CHARS * 2) })).filter(p => p.text.trim()),
+    fields: source.fields.map(f => ({
+      key: f.key,
+      label: f.label,
+      original: f.value,
+      value: (byKey.get(f.key) || f.value).slice(0, 1000),
+    })),
+    pages: source.pages
+      .map(p => ({ page: p.page, text: (byPage.get(p.page) || '').slice(0, MAX_PAGE_CHARS * 2) }))
+      .filter(p => p.text.trim()),
   };
 }
 
@@ -112,7 +142,12 @@ function transliterated(source) {
   return {
     title: transliterate(source.title),
     summary: transliterate(source.summary),
-    fields: source.fields.map(f => ({ key: f.key, label: f.label, original: f.value, value: transliterate(f.value, { capitalize: /name/.test(f.key) }) })),
+    fields: source.fields.map(f => ({
+      key: f.key,
+      label: f.label,
+      original: f.value,
+      value: transliterate(f.value, { capitalize: /name/.test(f.key) }),
+    })),
     pages: source.pages.map(p => ({ page: p.page, text: transliterate(p.text) })),
   };
 }
@@ -122,14 +157,21 @@ function transliterated(source) {
  * the language is unknown or a translation to Hindi needs the AI.
  */
 export async function translateDocument(doc, { to = 'en', now = new Date() } = {}) {
-  if (!LANGUAGES[to]) throw Object.assign(new Error(`Language must be one of: ${Object.keys(LANGUAGES).join(', ')}.`), { status: 400 });
-  if (isPrivacyMode() && to !== 'en') throw Object.assign(new Error('Translation to Hindi requires cloud AI and is unavailable in High-Privacy Mode.'), { status: 422 });
+  if (!LANGUAGES[to])
+    throw Object.assign(new Error(`Language must be one of: ${Object.keys(LANGUAGES).join(', ')}.`), { status: 400 });
+  if (isPrivacyMode() && to !== 'en')
+    throw Object.assign(new Error('Translation to Hindi requires cloud AI and is unavailable in High-Privacy Mode.'), {
+      status: 422,
+    });
   const source = sourceOf(doc.extraction || {}, to);
   const base = { language: to, basedOn: (doc.audit || []).length, createdAt: now.toISOString() };
   if (!isPrivacyMode() && isAiConfigured()) {
     try {
       const result = await generateStructured({
-        parts: [{ text: prompt(source, to) }], schema: SCHEMA, deadline: Date.now() + AI_BUDGET_MS, tag: 'Translate',
+        parts: [{ text: prompt(source, to) }],
+        schema: SCHEMA,
+        deadline: Date.now() + AI_BUDGET_MS,
+        tag: 'Translate',
         parse: text => parseAnswer(text, source),
       });
       const { model, ...rest } = result;
@@ -139,7 +181,10 @@ export async function translateDocument(doc, { to = 'en', now = new Date() } = {
     }
   }
   if (to !== 'en') {
-    throw Object.assign(new Error('Translation to Hindi needs the AI service, which is not available right now. Please try again later.'), { status: 503 });
+    throw Object.assign(
+      new Error('Translation to Hindi needs the AI service, which is not available right now. Please try again later.'),
+      { status: 503 },
+    );
   }
   return { ...base, method: 'transliteration', ...transliterated(source) };
 }

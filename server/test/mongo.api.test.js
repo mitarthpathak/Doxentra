@@ -41,12 +41,17 @@ if (!uri) {
       const { readFileSync } = await import('node:fs');
       const base = `http://127.0.0.1:${server.address().port}/api`;
       const r = await fetch(base + '/auth/signup', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email: `m${Date.now()}@example.com`, password: 'secret12', phone: '1', age: 20 }),
       });
       const auth = { authorization: `Bearer ${(await r.json()).token}` };
       const fd = new FormData();
-      fd.append('pdf', new Blob([readFileSync(new URL('./fixtures/sample.pdf', import.meta.url))], { type: 'application/pdf' }), 'bio.pdf');
+      fd.append(
+        'pdf',
+        new Blob([readFileSync(new URL('./fixtures/sample.pdf', import.meta.url))], { type: 'application/pdf' }),
+        'bio.pdf',
+      );
       const up = await fetch(base + '/upload', { method: 'POST', body: fd, headers: auth });
       if (up.status !== 200) throw new Error(`upload ${up.status}`);
       const hist = await (await fetch(base + '/graphs', { headers: auth })).json();
@@ -71,12 +76,29 @@ if (!uri) {
     const { saveGraph } = await import('../lib/db.js');
     const base = `http://127.0.0.1:${server.address().port}/api`;
     const headers = { 'x-guest-id': 'mongo_insights_1234567890123' };
-    await saveGraph({ filename: 'bill.pdf', guestId: headers['x-guest-id'], source: 'ai', extraction: { docType: 'invoice', title: 'Bill', issues: [], pageCount: 1, overallConfidence: 0.9,
-      fields: [{ key: 'total_amount', label: 'Total', value: 'Rs. 250' }, { key: 'due_date', label: 'Due', value: '01/01/2099' }] } });
+    await saveGraph({
+      filename: 'bill.pdf',
+      guestId: headers['x-guest-id'],
+      source: 'ai',
+      extraction: {
+        docType: 'invoice',
+        title: 'Bill',
+        issues: [],
+        pageCount: 1,
+        overallConfidence: 0.9,
+        fields: [
+          { key: 'total_amount', label: 'Total', value: 'Rs. 250' },
+          { key: 'due_date', label: 'Due', value: '01/01/2099' },
+        ],
+      },
+    });
     const insights = await (await fetch(`${base}/insights`, { headers })).json();
     assert.equal(insights.spend.total, 250);
     assert.equal(insights.deadlines[0].date, '2099-01-01');
-    assert.match(await (await fetch(`${base}/documents/export?format=csv`, { headers })).text(), /bill\.pdf,.*Rs\. 250/);
+    assert.match(
+      await (await fetch(`${base}/documents/export?format=csv`, { headers })).text(),
+      /bill\.pdf,.*Rs\. 250/,
+    );
     assert.match(await (await fetch(`${base}/deadlines.ics`, { headers })).text(), /DTSTART;VALUE=DATE:20990101/);
   });
 
@@ -89,29 +111,65 @@ if (!uri) {
     const base = `http://127.0.0.1:${server.address().port}/api`;
     const email = `rv${Date.now()}@example.com`;
     const r = await fetch(base + '/auth/signup', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email, password: 'secret12', phone: '1', age: 20 }),
     });
     const { token, user } = await r.json();
     const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
     const fd = new FormData();
-    fd.append('files', new Blob([makePdf([['TAX INVOICE', 'Invoice No: INV-2024-0042', 'Total: Rs. 1,180.00']])], { type: 'application/pdf' }), 'inv.pdf');
-    setGeminiClient(fakeGemini([{ json: JSON.parse(readFileSync(new URL('./fixtures/gemini/invoice.json', import.meta.url))) }]));
+    fd.append(
+      'files',
+      new Blob([makePdf([['TAX INVOICE', 'Invoice No: INV-2024-0042', 'Total: Rs. 1,180.00']])], {
+        type: 'application/pdf',
+      }),
+      'inv.pdf',
+    );
+    setGeminiClient(
+      fakeGemini([{ json: JSON.parse(readFileSync(new URL('./fixtures/gemini/invoice.json', import.meta.url))) }]),
+    );
     let doc;
     try {
-      doc = (await (await fetch(base + '/extract', { method: 'POST', body: fd, headers: { authorization: headers.authorization } })).json()).documents[0];
+      doc = (
+        await (
+          await fetch(base + '/extract', {
+            method: 'POST',
+            body: fd,
+            headers: { authorization: headers.authorization },
+          })
+        ).json()
+      ).documents[0];
     } finally {
       setGeminiClient(null);
     }
-    const patch = body => fetch(`${base}/documents/${doc.id}/fields/total_amount`, { method: 'PATCH', headers, body: JSON.stringify(body) });
+    const patch = body =>
+      fetch(`${base}/documents/${doc.id}/fields/total_amount`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(body),
+      });
     assert.equal((await patch({ action: 'correct', value: 'Rs. 1,280.00' })).status, 200);
     assert.equal((await patch({ action: 'reset' })).status, 200);
     const stored = await GraphModel.findById(doc.id).lean();
-    assert.deepEqual(stored.audit.map(a => [a.action, a.by]), [['correct', email], ['reset', email]]);
+    assert.deepEqual(
+      stored.audit.map(a => [a.action, a.by]),
+      [
+        ['correct', email],
+        ['reset', email],
+      ],
+    );
     assert.equal(stored.extraction.fields.find(f => f.key === 'total_amount').value, 'Rs. 1,180.00');
     // Appends only on top of the trail the change was based on.
     const owner = { _id: new mongoose.Types.ObjectId(user.id), email };
-    assert.equal(await updateDocument(doc.id, owner, { 'extraction.title': 'x' }, { audit: { action: 'confirm' }, auditLength: 1 }), null);
+    assert.equal(
+      await updateDocument(
+        doc.id,
+        owner,
+        { 'extraction.title': 'x' },
+        { audit: { action: 'confirm' }, auditLength: 1 },
+      ),
+      null,
+    );
     assert.equal((await GraphModel.findById(doc.id).lean()).audit.length, 2);
   });
 }

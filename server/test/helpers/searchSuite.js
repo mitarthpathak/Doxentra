@@ -6,11 +6,28 @@ import { fakeGemini } from './fakeGemini.js';
 
 const invoice = JSON.parse(readFileSync(new URL('../fixtures/gemini/invoice.json', import.meta.url)));
 const notice = {
-  docType: 'institutional_record', docTypeConfidence: 0.9, title: 'Annual examination notice', language: 'hi+en',
+  docType: 'institutional_record',
+  docTypeConfidence: 0.9,
+  title: 'Annual examination notice',
+  language: 'hi+en',
   summary: 'Bilingual notice announcing the annual examination schedule.',
   fields: [
-    { key: 'title_or_subject', label: 'Subject', value: 'Annual examination schedule', confidence: 0.9, page: 1, sourceQuote: 'Subject: Annual examination schedule' },
-    { key: 'issuing_institution', label: 'Issuing institution', value: 'Model Public School', confidence: 0.9, page: 1, sourceQuote: 'Model Public School' },
+    {
+      key: 'title_or_subject',
+      label: 'Subject',
+      value: 'Annual examination schedule',
+      confidence: 0.9,
+      page: 1,
+      sourceQuote: 'Subject: Annual examination schedule',
+    },
+    {
+      key: 'issuing_institution',
+      label: 'Issuing institution',
+      value: 'Model Public School',
+      confidence: 0.9,
+      page: 1,
+      sourceQuote: 'Model Public School',
+    },
     { key: 'date', label: 'Date', value: '02/01/2024', confidence: 0.9, page: 1, sourceQuote: 'Date: 02/01/2024' },
   ],
   entities: [{ type: 'ORG', value: 'Model Public School', page: 1, sourceQuote: 'Model Public School' }],
@@ -19,8 +36,14 @@ const notice = {
 export async function runSearchSuite(t, { base, setGeminiClient }) {
   const test = (name, fn) => t.test(name, fn);
   const signup = await fetch(base + '/auth/signup', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: `s${Date.now()}${Math.random()}@example.com`, password: 'secret12', phone: '1', age: 20 }),
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email: `s${Date.now()}${Math.random()}@example.com`,
+      password: 'secret12',
+      phone: '1',
+      age: 20,
+    }),
   });
   const auth = { authorization: `Bearer ${(await signup.json()).token}` };
 
@@ -35,8 +58,26 @@ export async function runSearchSuite(t, { base, setGeminiClient }) {
       setGeminiClient(null);
     }
   };
-  const inv = await upload(makePdf([['Invoice No: INV-2024-0042', 'Seller: Example Traders Pvt Ltd', 'Total: Rs. 1,180.00', `Ref ${Math.random()}`]]), 'invoice.pdf', invoice);
-  const note = await upload(makePdf([['Model Public School', 'Subject: Annual examination schedule', 'Date: 02/01/2024', 'All students are informed that annual examinations begin on 15 March.', `Ref ${Math.random()}`]]), 'notice.pdf', notice);
+  const inv = await upload(
+    makePdf([
+      ['Invoice No: INV-2024-0042', 'Seller: Example Traders Pvt Ltd', 'Total: Rs. 1,180.00', `Ref ${Math.random()}`],
+    ]),
+    'invoice.pdf',
+    invoice,
+  );
+  const note = await upload(
+    makePdf([
+      [
+        'Model Public School',
+        'Subject: Annual examination schedule',
+        'Date: 02/01/2024',
+        'All students are informed that annual examinations begin on 15 March.',
+        `Ref ${Math.random()}`,
+      ],
+    ]),
+    'notice.pdf',
+    notice,
+  );
   assert.ok(inv.id && note.id);
 
   const search = async params => {

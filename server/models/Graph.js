@@ -26,7 +26,7 @@ const GraphSchema = new mongoose.Schema({
   twinReview: { type: Object, default: null }, // decision on the current comparison fingerprint
   policy: { type: Object, default: null }, // source-backed checklist from this circular
   translations: { type: Object, default: undefined }, // { en, hi } (server/lib/translate.js)
-  createdAt: { type: Date, default: Date.now }
+  createdAt: { type: Date, default: Date.now },
 });
 
 // Full-text index for document search. 'none' disables English stemming and
@@ -44,7 +44,14 @@ GraphSchema.index(
     name: 'document_search',
     default_language: 'none',
     language_override: 'textSearchLanguage', // documents have a "language" field of their own
-    weights: { 'extraction.fields.value': 6, 'extraction.title': 5, filename: 4, 'extraction.entities.value': 4, 'extraction.summary': 3, 'extraction.rawTextByPage': 1 },
+    weights: {
+      'extraction.fields.value': 6,
+      'extraction.title': 5,
+      filename: 4,
+      'extraction.entities.value': 4,
+      'extraction.summary': 3,
+      'extraction.rawTextByPage': 1,
+    },
   },
 );
 

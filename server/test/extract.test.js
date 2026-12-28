@@ -11,7 +11,9 @@ const invoice = JSON.parse(readFileSync(new URL('./fixtures/gemini/invoice.json'
 const soon = () => Date.now() + 30_000;
 
 test('local roadmap keeps its heading, sections and honest classification confidence', () => {
-  const pages = ['Cloud + Security\nMONTH 1: Linux + Networking\nLinux CLI + bash; curl, dig, ss, tcpdump, nmap\nMONTH 2: Cloud fundamentals'];
+  const pages = [
+    'Cloud + Security\nMONTH 1: Linux + Networking\nLinux CLI + bash; curl, dig, ss, tcpdump, nmap\nMONTH 2: Cloud fundamentals',
+  ];
   const result = finalizeExtraction(fallbackExtract(pages, { local: true }), { textByPage: pages, ocrUsed: true });
   const title = result.fields.find(f => f.key === 'title');
   assert.equal(title.value, 'Cloud + Security');
@@ -26,7 +28,9 @@ test('local roadmap keeps its heading, sections and honest classification confid
 });
 
 test('local forms support labels above values and OCR that drops separators', () => {
-  const result = fallbackExtract(['TAX INVOICE\nInvoice No\nLOCAL-123\nInvoice date 05/01/2024\nSeller name: Demo Co\nTotal INR 500']);
+  const result = fallbackExtract([
+    'TAX INVOICE\nInvoice No\nLOCAL-123\nInvoice date 05/01/2024\nSeller name: Demo Co\nTotal INR 500',
+  ]);
   const fields = Object.fromEntries(result.fields.map(f => [f.key, f]));
   assert.equal(fields.invoice_number.value, 'LOCAL-123');
   assert.equal(fields.invoice_date.normalizedValue, '2024-01-05');
@@ -37,11 +41,23 @@ test('local forms support labels above values and OCR that drops separators', ()
   assert.equal(split.fields.find(f => f.key === 'invoice_number').value, null);
   const parent = fallbackExtract(["Application form\nFather's name: Demo Parent"]);
   assert.equal(parent.fields.find(f => f.key === 'applicant_name').value, null);
-  const ambiguous = fallbackExtract(['TAX INVOICE\nInvoice No\nSeller name Demo Co\nDate of birth: 05/01/2000\nTotal INR 500']);
+  const ambiguous = fallbackExtract([
+    'TAX INVOICE\nInvoice No\nSeller name Demo Co\nDate of birth: 05/01/2000\nTotal INR 500',
+  ]);
   assert.equal(ambiguous.fields.find(f => f.key === 'invoice_number').value, null);
-  assert.equal(ambiguous.fields.find(f => f.key === 'invoice_date').value, null, 'date of birth is not the invoice date');
-  assert.equal(fallbackExtract(['Progress Report\nFindings: Completed']).fields.find(f => f.key === 'title').value, 'Progress Report');
-  assert.equal(fallbackExtract(['NOTICE\nOffice hours updated']).fields.find(f => f.key === 'title_or_subject').value, 'NOTICE');
+  assert.equal(
+    ambiguous.fields.find(f => f.key === 'invoice_date').value,
+    null,
+    'date of birth is not the invoice date',
+  );
+  assert.equal(
+    fallbackExtract(['Progress Report\nFindings: Completed']).fields.find(f => f.key === 'title').value,
+    'Progress Report',
+  );
+  assert.equal(
+    fallbackExtract(['NOTICE\nOffice hours updated']).fields.find(f => f.key === 'title_or_subject').value,
+    'NOTICE',
+  );
 });
 
 test('blank and entirely empty extractions cannot pass validation silently', () => {
@@ -52,7 +68,16 @@ test('blank and entirely empty extractions cannot pass validation silently', () 
 });
 
 test('schemas: every type has well-formed fields and the required types exist', () => {
-  for (const id of ['invoice', 'certificate', 'marksheet', 'application_form', 'report', 'identity_document', 'institutional_record', 'other']) {
+  for (const id of [
+    'invoice',
+    'certificate',
+    'marksheet',
+    'application_form',
+    'report',
+    'identity_document',
+    'institutional_record',
+    'other',
+  ]) {
     assert.ok(DOC_TYPE_IDS.includes(id), id);
   }
   for (const t of DOCUMENT_TYPES) {
@@ -82,7 +107,10 @@ test('normalizeExtraction fills every predefined field and cleans the answer', (
   const byKey = Object.fromEntries(x.fields.map(f => [f.key, f]));
   // Every predefined invoice field is present, in schema order, then extras.
   const invoiceKeys = DOCUMENT_TYPES.find(t => t.id === 'invoice').fields.map(f => f.key);
-  assert.deepEqual(x.fields.slice(0, invoiceKeys.length).map(f => f.key), invoiceKeys);
+  assert.deepEqual(
+    x.fields.slice(0, invoiceKeys.length).map(f => f.key),
+    invoiceKeys,
+  );
   assert.equal(byKey.invoice_date.normalizedValue, '2024-03-12');
   assert.equal(byKey.total_amount.normalizedValue, 1180);
   assert.equal(byKey.currency.normalizedValue, 'INR');
@@ -90,7 +118,10 @@ test('normalizeExtraction fills every predefined field and cleans the answer', (
   assert.equal(byKey.total_amount.sourceQuote, 'Total: Rs. 1,180.00');
   assert.equal(byKey.total_amount.required, true);
   // Absent fields: null value, zero confidence, no quote.
-  assert.deepEqual([byKey.due_date.value, byKey.due_date.confidence, byKey.due_date.sourceQuote, byKey.due_date.page], [null, 0, null, null]);
+  assert.deepEqual(
+    [byKey.due_date.value, byKey.due_date.confidence, byKey.due_date.sourceQuote, byKey.due_date.page],
+    [null, 0, null, null],
+  );
   assert.equal(byKey.buyer_gstin.value, null, 'field the model skipped is still listed');
   // Extra field with a messy key is kept and marked.
   assert.equal(byKey.vehicle_no.extra, true);
@@ -105,20 +136,34 @@ test('normalizeExtraction fills every predefined field and cleans the answer', (
 });
 
 test('normalizeExtraction never fails on odd but usable answers', () => {
-  const x = normalizeExtraction({ docType: 'spaceship', confidence: 2, fields: [{ key: 'title', value: 'Hello', confidence: 87 }], summary: '' });
+  const x = normalizeExtraction({
+    docType: 'spaceship',
+    confidence: 2,
+    fields: [{ key: 'title', value: 'Hello', confidence: 87 }],
+    summary: '',
+  });
   assert.equal(x.docType, 'other');
   assert.equal(x.fields.find(f => f.key === 'title').modelConfidence, 0.87, '0-100 scale converted');
   assert.ok(x.summary.length > 0, 'summary is never empty');
-  const quote = normalizeExtraction({ docType: 'other', fields: [{ key: 'title', value: 'x', sourceQuote: 'q'.repeat(300) }] }).fields[0].sourceQuote;
+  const quote = normalizeExtraction({
+    docType: 'other',
+    fields: [{ key: 'title', value: 'x', sourceQuote: 'q'.repeat(300) }],
+  }).fields[0].sourceQuote;
   assert.ok(quote.length <= 120);
-  assert.throws(() => normalizeExtraction({ hello: 'world' }), e => e.code === 'BAD_AI_OUTPUT');
+  assert.throws(
+    () => normalizeExtraction({ hello: 'world' }),
+    e => e.code === 'BAD_AI_OUTPUT',
+  );
 });
 
 test('extractDocument sends page-tagged text for digital PDFs and the file for scans', async () => {
   const fake = fakeGemini([{ json: invoice }, { json: invoice }]);
   setGeminiClient(fake);
   try {
-    const r = await extractDocument({ mode: 'text', text: '=== PAGE 1 ===\nInvoice', pageCount: 1 }, { deadline: soon() });
+    const r = await extractDocument(
+      { mode: 'text', text: '=== PAGE 1 ===\nInvoice', pageCount: 1 },
+      { deadline: soon() },
+    );
     assert.equal(r.docType, 'invoice');
     assert.ok(r.model);
     const req = fake.calls[0];
@@ -128,7 +173,10 @@ test('extractDocument sends page-tagged text for digital PDFs and the file for s
     assert.ok(!req.contents[0].parts.some(p => p.inlineData), 'no file for digital PDFs');
     assert.match(req.contents[0].parts.at(-1).text, /=== PAGE 1 ===/);
 
-    await extractDocument({ mode: 'file', file: { data: Buffer.from('img'), mimeType: 'image/png' }, pageCount: 1 }, { deadline: soon() });
+    await extractDocument(
+      { mode: 'file', file: { data: Buffer.from('img'), mimeType: 'image/png' }, pageCount: 1 },
+      { deadline: soon() },
+    );
     const parts = fake.calls[1].contents[0].parts;
     assert.equal(parts[1].inlineData.mimeType, 'image/png');
     assert.match(parts[0].text, /ocrText/);
@@ -146,7 +194,10 @@ test('extractDocument retries a malformed answer once, then gives up gracefully'
     assert.equal(fake.calls.length, 2);
 
     fake.push({ text: '{"nonsense": true}' }, { text: 'still nothing' }, { json: invoice });
-    await assert.rejects(extractDocument({ mode: 'text', text: 'x', pageCount: 1 }, { deadline: soon() }), e => e.code === 'BAD_AI_OUTPUT');
+    await assert.rejects(
+      extractDocument({ mode: 'text', text: 'x', pageCount: 1 }, { deadline: soon() }),
+      e => e.code === 'BAD_AI_OUTPUT',
+    );
     assert.equal(fake.calls.length, 4, 'stops after one retry');
   } finally {
     setGeminiClient(null);
@@ -170,7 +221,10 @@ test('extractDocument falls back to the next model with backoff on 429/503', asy
 
     // A non-retryable error is not retried.
     fake.push({ error: { status: 403, message: 'PERMISSION_DENIED' } });
-    await assert.rejects(extractDocument({ mode: 'text', text: 'x', pageCount: 1 }, { deadline: soon() }), e => e.status === 403);
+    await assert.rejects(
+      extractDocument({ mode: 'text', text: 'x', pageCount: 1 }, { deadline: soon() }),
+      e => e.status === 403,
+    );
   } finally {
     setGeminiClient(null);
   }
@@ -221,9 +275,21 @@ test('cleanBox keeps usable [ymin, xmin, ymax, xmax] boxes on a 0-1000 scale', a
 
 test('boxes are kept for found values only', () => {
   const x = normalizeExtraction({
-    docType: 'invoice', docTypeConfidence: 0.9, title: 'T', language: 'en', summary: 'S',
+    docType: 'invoice',
+    docTypeConfidence: 0.9,
+    title: 'T',
+    language: 'en',
+    summary: 'S',
     fields: [
-      { key: 'invoice_number', label: 'Invoice number', value: 'INV-1', confidence: 0.9, page: 1, sourceQuote: 'Invoice No: INV-1', box: [100, 200, 120, 300] },
+      {
+        key: 'invoice_number',
+        label: 'Invoice number',
+        value: 'INV-1',
+        confidence: 0.9,
+        page: 1,
+        sourceQuote: 'Invoice No: INV-1',
+        box: [100, 200, 120, 300],
+      },
       { key: 'due_date', label: 'Due date', value: null, confidence: 0, box: [100, 200, 120, 300] },
     ],
     entities: [],

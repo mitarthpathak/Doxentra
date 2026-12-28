@@ -12,7 +12,9 @@ if (!before || !after) {
 }
 
 let changed = 0;
-for (const file of readdirSync(before).filter(f => f.startsWith('layout-') && widths.some(w => f.endsWith(`-${w}.json`)))) {
+for (const file of readdirSync(before).filter(
+  f => f.startsWith('layout-') && widths.some(w => f.endsWith(`-${w}.json`)),
+)) {
   if (!existsSync(path.join(after, file))) {
     console.log(`MISSING ${file}`);
     changed++;
@@ -24,7 +26,8 @@ for (const file of readdirSync(before).filter(f => f.startsWith('layout-') && wi
   const diffs = [];
   const n = Math.max(a.length, b.length);
   for (let i = 0; i < n; i++) {
-    const x = a[i], y = b[i];
+    const x = a[i],
+      y = b[i];
     if (!x || !y || x[1] !== y[1]) {
       diffs.push(`#${i} element differs: ${x ? `${x[1]}.${x[2]}` : '—'} -> ${y ? `${y[1]}.${y[2]}` : '—'}`);
       break; // the rest is shifted

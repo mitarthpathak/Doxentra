@@ -22,7 +22,7 @@ function buildDynamicRoadmap(data: any) {
 
   // Build a 4-6 item roadmap from the hierarchy
   const roadmap: any[] = [];
-  
+
   // Step 1: Core/major topics → "completed" (foundation)
   coreNodes.slice(0, 2).forEach((n: any, i: number) => {
     roadmap.push({
@@ -64,8 +64,11 @@ function buildDynamicRelatedModules(data: any) {
   if (nodes.length === 0) return null;
 
   const iconMap: Record<string, string> = {
-    core: 'hub', major: 'category', header: 'account_tree',
-    'sub-topic': 'schema', concept: 'lightbulb',
+    core: 'hub',
+    major: 'category',
+    header: 'account_tree',
+    'sub-topic': 'schema',
+    concept: 'lightbulb',
   };
 
   // Pick diverse nodes for "related modules"
@@ -82,7 +85,19 @@ function buildDynamicRelatedModules(data: any) {
 }
 
 // ─── Main DetailsScreen ─────────────────────────────────────────────
-export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false, onOpenDocument }: { data: GraphData | null, viewedNodeIds: Set<string>, onNavigate: (screen: Screen) => void, masked?: boolean, onOpenDocument?: (id: string) => void }) {
+export function DetailsScreen({
+  data,
+  viewedNodeIds,
+  onNavigate,
+  masked = false,
+  onOpenDocument,
+}: {
+  data: GraphData | null;
+  viewedNodeIds: Set<string>;
+  onNavigate: (screen: Screen) => void;
+  masked?: boolean;
+  onOpenDocument?: (id: string) => void;
+}) {
   const [isRelatedMaximized, setIsRelatedMaximized] = useState(false);
 
   // Dynamic data from graph
@@ -93,23 +108,33 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
     const base = data?.metadata || {};
     return {
       title: base.title || 'Knowledge Graph',
-      description: base.description || 'Your uploaded document has been analyzed and the knowledge graph is ready for exploration.',
+      description:
+        base.description ||
+        'Your uploaded document has been analyzed and the knowledge graph is ready for exploration.',
       complexity: base.complexity || 5,
       category: base.category || 'General Study',
-      roadmap: (base.roadmap?.length ? base.roadmap : null) || dynamicRoadmap || [
-        { number: '01', title: 'Document Scan', status: 'completed', desc: 'Initial extraction of core content.' },
-        { number: '02', title: 'Concept Mapping', status: 'in-progress', desc: 'Building relationships between entities.' },
-        { number: '03', title: 'Deep Analysis', status: 'locked', desc: 'Detailed semantic understanding.' },
-      ],
-      relatedModules: (base.relatedModules?.length ? base.relatedModules : null) || dynamicModules || [
-        { icon: 'analytics', title: 'Pattern Recognition', desc: 'Statistical distribution of key terms' },
-        { icon: 'account_tree', title: 'Hierarchy Discovery', desc: 'Nested relationship identification' },
-        { icon: 'hub', title: 'Semantic Links', desc: 'Cross-concept connections' },
-      ],
+      roadmap: (base.roadmap?.length ? base.roadmap : null) ||
+        dynamicRoadmap || [
+          { number: '01', title: 'Document Scan', status: 'completed', desc: 'Initial extraction of core content.' },
+          {
+            number: '02',
+            title: 'Concept Mapping',
+            status: 'in-progress',
+            desc: 'Building relationships between entities.',
+          },
+          { number: '03', title: 'Deep Analysis', status: 'locked', desc: 'Detailed semantic understanding.' },
+        ],
+      relatedModules: (base.relatedModules?.length ? base.relatedModules : null) ||
+        dynamicModules || [
+          { icon: 'analytics', title: 'Pattern Recognition', desc: 'Statistical distribution of key terms' },
+          { icon: 'account_tree', title: 'Hierarchy Discovery', desc: 'Nested relationship identification' },
+          { icon: 'hub', title: 'Semantic Links', desc: 'Cross-concept connections' },
+        ],
     };
   }, [data, dynamicRoadmap, dynamicModules]);
 
-  const scrollToQuiz = () => document.getElementById('knowledge-check')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollToQuiz = () =>
+    document.getElementById('knowledge-check')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const nodeCount = data?.nodes?.length || 0;
   const exploredCount = (data?.nodes || []).filter((n: any) => viewedNodeIds?.has(n.id)).length;
@@ -120,7 +145,6 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
 
   return (
     <div className="space-y-8 md:space-y-12 py-4 md:py-8 relative">
-
       {/* ─── Validation and review of the source document (maps built from a document only) ── */}
       {onOpenDocument && <DocumentCheckSummary documentId={data?.id} masked={masked} onOpenDocument={onOpenDocument} />}
 
@@ -134,7 +158,9 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
             <div className="flex items-center gap-3 max-lg:min-w-0 max-lg:max-w-full px-5 py-2.5 bg-white/70 dark:bg-slate-800/80 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
               <span className="material-symbols-outlined text-primary text-lg">picture_as_pdf</span>
               <div className="max-lg:min-w-0">
-                <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate max-w-[200px]">{filename}</p>
+                <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate max-w-[200px]">
+                  {filename}
+                </p>
                 <p className="text-[9px] text-on-surface-variant">{nodeCount} concepts extracted</p>
               </div>
             </div>
@@ -151,8 +177,12 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
                 <span className="material-symbols-outlined text-primary text-3xl">auto_stories</span>
               </div>
               <div className="max-lg:min-w-0">
-                <h3 className="text-xl sm:text-2xl font-headline font-bold text-slate-900 dark:text-slate-100 max-lg:break-words">{metadata.category} Intelligence</h3>
-                <p className="text-[10px] font-bold text-primary uppercase tracking-[0.12em] sm:tracking-[0.2em] max-lg:break-words">{filename}</p>
+                <h3 className="text-xl sm:text-2xl font-headline font-bold text-slate-900 dark:text-slate-100 max-lg:break-words">
+                  {metadata.category} Intelligence
+                </h3>
+                <p className="text-[10px] font-bold text-primary uppercase tracking-[0.12em] sm:tracking-[0.2em] max-lg:break-words">
+                  {filename}
+                </p>
               </div>
             </div>
             <p className="text-sm text-on-surface-variant leading-relaxed font-medium">
@@ -170,7 +200,9 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
         <div className="lg:col-span-5 space-y-8">
           <div className="flex flex-wrap lg:flex-nowrap justify-between items-end gap-x-4 gap-y-1 lg:gap-0">
             <h3 className="text-2xl sm:text-3xl font-headline font-bold">Prerequisite Roadmap</h3>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 max-lg:whitespace-nowrap">{metadata.roadmap.length} Milestones</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 max-lg:whitespace-nowrap">
+              {metadata.roadmap.length} Milestones
+            </p>
           </div>
           <div className="relative space-y-8 md:space-y-12 pl-12 pt-4">
             <div className="absolute left-[23px] top-6 bottom-6 w-0.5 bg-gradient-to-b from-primary via-surface-container-highest to-surface-container-highest"></div>
@@ -194,7 +226,9 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
         <div className="lg:col-span-7 space-y-8">
           <div className="space-y-6">
             <div className="flex flex-wrap gap-2">
-              <span className="px-4 py-1 bg-tertiary/10 text-tertiary text-[10px] font-black uppercase rounded-full border border-tertiary/20 tracking-widest">{metadata.category}</span>
+              <span className="px-4 py-1 bg-tertiary/10 text-tertiary text-[10px] font-black uppercase rounded-full border border-tertiary/20 tracking-widest">
+                {metadata.category}
+              </span>
               <span className="px-4 py-1 bg-primary/10 text-primary text-[10px] font-black uppercase rounded-full border border-primary/20 tracking-widest">
                 {complexity >= 8 ? 'High Complexity' : complexity >= 5 ? 'Medium Complexity' : 'Low Complexity'}
               </span>
@@ -216,14 +250,20 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
 
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4">
             <div className="phone-panel bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
-              <p className="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-on-surface-variant mb-3 sm:mb-4 opacity-50">Syllabus Complexity</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-on-surface-variant mb-3 sm:mb-4 opacity-50">
+                Syllabus Complexity
+              </p>
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <p className="text-2xl sm:text-4xl font-headline font-bold text-primary">Level {String(complexity).padStart(2, '0')}</p>
+                <p className="text-2xl sm:text-4xl font-headline font-bold text-primary">
+                  Level {String(complexity).padStart(2, '0')}
+                </p>
                 <p className="text-xs font-bold text-slate-400">/ 10</p>
               </div>
             </div>
             <div className="phone-panel bg-surface-container-low p-5 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-700 shadow-sm">
-              <p className="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-on-surface-variant mb-3 sm:mb-4 opacity-50">Semantic Context</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-on-surface-variant mb-3 sm:mb-4 opacity-50">
+                Semantic Context
+              </p>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <p className="text-2xl sm:text-4xl font-headline font-bold text-tertiary">{nodeCount}</p>
                 <p className="text-xs font-bold text-slate-400">Concepts</p>
@@ -235,7 +275,9 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
           <div className="phone-panel bg-surface-container-low p-6 sm:p-10 rounded-[40px] border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
             <div className="flex justify-between items-center gap-4">
               <div className="max-lg:min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">Exploration Progress</p>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-50">
+                  Exploration Progress
+                </p>
                 <p className="text-xl font-headline font-bold mt-1">Syllabus Mastery</p>
               </div>
               <p className="text-3xl font-headline font-bold text-primary">{progressPercent}%</p>
@@ -271,7 +313,10 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
                   </div>
                   <h4 className="text-lg min-[360px]:text-xl font-headline font-bold">Related Modules</h4>
                 </div>
-                <button onClick={() => setIsRelatedMaximized(true)} className="w-9 h-9 max-lg:shrink-0 rounded-xl bg-surface-container-highest flex items-center justify-center hover:bg-primary hover:text-white transition-all">
+                <button
+                  onClick={() => setIsRelatedMaximized(true)}
+                  className="w-9 h-9 max-lg:shrink-0 rounded-xl bg-surface-container-highest flex items-center justify-center hover:bg-primary hover:text-white transition-all"
+                >
                   <span className="material-symbols-outlined text-sm">open_in_full</span>
                 </button>
               </div>
@@ -313,7 +358,10 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
             >
               <div className="flex justify-between items-center gap-4 lg:gap-0">
                 <h4 className="text-2xl sm:text-3xl md:text-5xl font-headline font-bold">Extended Knowledge Domains</h4>
-                <button onClick={() => setIsRelatedMaximized(false)} className="w-12 h-12 md:w-16 md:h-16 shrink-0 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-primary transition-all">
+                <button
+                  onClick={() => setIsRelatedMaximized(false)}
+                  className="w-12 h-12 md:w-16 md:h-16 shrink-0 rounded-2xl bg-slate-900 text-white flex items-center justify-center hover:bg-primary transition-all"
+                >
                   <span className="material-symbols-outlined">close</span>
                 </button>
               </div>
@@ -331,35 +379,75 @@ export function DetailsScreen({ data, viewedNodeIds, onNavigate, masked = false,
 }
 
 // ─── RoadmapItem ────────────────────────────────────────────────────
-function RoadmapItem({ number, title, status, desc, active = false, onStudy, onExercises }: { number: string; title: string; status: string; desc: string; active?: boolean; onStudy: () => void; onExercises: () => void }) {
+function RoadmapItem({
+  number,
+  title,
+  status,
+  desc,
+  active = false,
+  onStudy,
+  onExercises,
+}: {
+  number: string;
+  title: string;
+  status: string;
+  desc: string;
+  active?: boolean;
+  onStudy: () => void;
+  onExercises: () => void;
+}) {
   return (
     <div className="relative group">
-      <div className={cn(
-        'absolute -left-12 w-12 h-12 rounded-full border-2 flex items-center justify-center z-10 transition-all',
-        active ? 'bg-primary border-primary shadow-[0_0_16px_rgba(8,145,178,0.3)]' : 'bg-surface-container-low border-surface-container-highest group-hover:border-primary/50'
-      )}>
-        <span className={cn('text-xs font-bold', active ? 'text-on-primary' : 'text-on-surface-variant')}>{number}</span>
+      <div
+        className={cn(
+          'absolute -left-12 w-12 h-12 rounded-full border-2 flex items-center justify-center z-10 transition-all',
+          active
+            ? 'bg-primary border-primary shadow-[0_0_16px_rgba(8,145,178,0.3)]'
+            : 'bg-surface-container-low border-surface-container-highest group-hover:border-primary/50',
+        )}
+      >
+        <span className={cn('text-xs font-bold', active ? 'text-on-primary' : 'text-on-surface-variant')}>
+          {number}
+        </span>
       </div>
-      <div className={cn(
-        'p-5 md:p-6 rounded-3xl border transition-all',
-        active ? 'bg-surface-container-high border-primary/20' : 'bg-surface-container-low border-slate-200 dark:border-slate-700 opacity-60'
-      )}>
+      <div
+        className={cn(
+          'p-5 md:p-6 rounded-3xl border transition-all',
+          active
+            ? 'bg-surface-container-high border-primary/20'
+            : 'bg-surface-container-low border-slate-200 dark:border-slate-700 opacity-60',
+        )}
+      >
         <div className="flex justify-between items-start gap-2 lg:gap-0 mb-2">
           <h4 className="font-bold max-lg:min-w-0 max-lg:break-words">{title}</h4>
-          <span className={cn('text-[8px] font-bold uppercase px-1.5 py-0.5 rounded max-lg:shrink-0 max-lg:whitespace-nowrap',
-            status === 'completed' ? 'bg-tertiary/20 text-tertiary' :
-            status === 'in-progress' ? 'bg-primary/20 text-primary' : 'bg-surface-container-highest text-on-surface-variant'
-          )}>
+          <span
+            className={cn(
+              'text-[8px] font-bold uppercase px-1.5 py-0.5 rounded max-lg:shrink-0 max-lg:whitespace-nowrap',
+              status === 'completed'
+                ? 'bg-tertiary/20 text-tertiary'
+                : status === 'in-progress'
+                  ? 'bg-primary/20 text-primary'
+                  : 'bg-surface-container-highest text-on-surface-variant',
+            )}
+          >
             {String(status || '').replace('-', ' ')}
           </span>
         </div>
-        <p className="text-[10px] max-md:text-[13px] text-on-surface-variant leading-relaxed">
-          {desc}
-        </p>
+        <p className="text-[10px] max-md:text-[13px] text-on-surface-variant leading-relaxed">{desc}</p>
         {active && (
           <div className="flex gap-3 mt-4">
-            <button onClick={onStudy} className="flex-1 py-3 lg:py-2 bg-primary text-on-primary text-[10px] max-md:text-[13px] font-bold rounded-lg max-md:rounded-xl hover:opacity-90">Study in Graph</button>
-            <button onClick={onExercises} className="flex-1 py-3 lg:py-2 bg-surface-container-highest text-on-surface text-[10px] max-md:text-[13px] font-bold rounded-lg max-md:rounded-xl hover:bg-surface-bright">Take the Quiz</button>
+            <button
+              onClick={onStudy}
+              className="flex-1 py-3 lg:py-2 bg-primary text-on-primary text-[10px] max-md:text-[13px] font-bold rounded-lg max-md:rounded-xl hover:opacity-90"
+            >
+              Study in Graph
+            </button>
+            <button
+              onClick={onExercises}
+              className="flex-1 py-3 lg:py-2 bg-surface-container-highest text-on-surface text-[10px] max-md:text-[13px] font-bold rounded-lg max-md:rounded-xl hover:bg-surface-bright"
+            >
+              Take the Quiz
+            </button>
           </div>
         )}
       </div>
@@ -368,21 +456,51 @@ function RoadmapItem({ number, title, status, desc, active = false, onStudy, onE
 }
 
 // ─── RelatedModule ──────────────────────────────────────────────────
-function RelatedModule({ icon, title, desc, large = false }: { icon: string; title: string; desc: string; large?: boolean }) {
+function RelatedModule({
+  icon,
+  title,
+  desc,
+  large = false,
+}: {
+  icon: string;
+  title: string;
+  desc: string;
+  large?: boolean;
+}) {
   return (
-    <div className={cn(
-      'flex gap-4 items-center rounded-2xl transition-all cursor-pointer group',
-      large ? 'p-4 sm:p-6 bg-slate-50 dark:bg-slate-700 border border-slate-100 hover:border-primary/30' : 'p-3 sm:p-4 hover:bg-surface-container-high'
-    )}>
-      <div className={cn(
-        'bg-surface-container-highest rounded-xl flex items-center justify-center group-hover:bg-primary group-hover:text-on-primary transition-all shrink-0',
-        large ? 'w-12 h-12 sm:w-16 sm:h-16 shadow-sm' : 'w-10 h-10'
-      )}>
+    <div
+      className={cn(
+        'flex gap-4 items-center rounded-2xl transition-all cursor-pointer group',
+        large
+          ? 'p-4 sm:p-6 bg-slate-50 dark:bg-slate-700 border border-slate-100 hover:border-primary/30'
+          : 'p-3 sm:p-4 hover:bg-surface-container-high',
+      )}
+    >
+      <div
+        className={cn(
+          'bg-surface-container-highest rounded-xl flex items-center justify-center group-hover:bg-primary group-hover:text-on-primary transition-all shrink-0',
+          large ? 'w-12 h-12 sm:w-16 sm:h-16 shadow-sm' : 'w-10 h-10',
+        )}
+      >
         <span className={cn('material-symbols-outlined', large ? 'text-2xl' : 'text-sm')}>{icon}</span>
       </div>
       <div className="min-w-0">
-        <h5 className={cn('font-bold transition-colors group-hover:text-primary truncate', large ? 'text-lg sm:text-xl' : 'text-sm')}>{title}</h5>
-        <p className={cn('text-on-surface-variant font-medium line-clamp-2', large ? 'text-xs mt-1' : 'text-[10px] max-md:text-xs')}>{desc}</p>
+        <h5
+          className={cn(
+            'font-bold transition-colors group-hover:text-primary truncate',
+            large ? 'text-lg sm:text-xl' : 'text-sm',
+          )}
+        >
+          {title}
+        </h5>
+        <p
+          className={cn(
+            'text-on-surface-variant font-medium line-clamp-2',
+            large ? 'text-xs mt-1' : 'text-[10px] max-md:text-xs',
+          )}
+        >
+          {desc}
+        </p>
       </div>
     </div>
   );

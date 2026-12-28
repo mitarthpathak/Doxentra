@@ -21,34 +21,36 @@ function generateQuestionsFromGraph(data: any): QuizQuestion[] {
 
   // Filter nodes that have meaningful descriptions
   const usableNodes = nodes.filter((n: any) => n.label && n.desc && n.desc.length > 15);
-  
+
   if (usableNodes.length < 3) return getFallbackQuestions();
 
   // Type 1: "What is [concept]?" — pick the correct description
-  shuffle(usableNodes).slice(0, 4).forEach((node: any, idx: number) => {
-    const wrongDescs = usableNodes
-      .filter((n: any) => n.id !== node.id && n.desc)
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 3)
-      .map((n: any) => truncate(n.desc, 80));
+  shuffle(usableNodes)
+    .slice(0, 4)
+    .forEach((node: any, idx: number) => {
+      const wrongDescs = usableNodes
+        .filter((n: any) => n.id !== node.id && n.desc)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map((n: any) => truncate(n.desc, 80));
 
-    if (wrongDescs.length < 3) return;
+      if (wrongDescs.length < 3) return;
 
-    const correctDesc = truncate(node.desc, 80);
-    if (wrongDescs.includes(correctDesc) || new Set(wrongDescs).size < 3) return;
-    const options = shuffle([correctDesc, ...wrongDescs]);
+      const correctDesc = truncate(node.desc, 80);
+      if (wrongDescs.includes(correctDesc) || new Set(wrongDescs).size < 3) return;
+      const options = shuffle([correctDesc, ...wrongDescs]);
 
-    questions.push({
-      id: questions.length,
-      question: `What best describes "${node.label}"?`,
-      options,
-      correctIndex: options.indexOf(correctDesc),
-      conceptLabel: node.label,
-      difficulty: idx < 2 ? 'easy' : 'medium',
+      questions.push({
+        id: questions.length,
+        question: `What best describes "${node.label}"?`,
+        options,
+        correctIndex: options.indexOf(correctDesc),
+        conceptLabel: node.label,
+        difficulty: idx < 2 ? 'easy' : 'medium',
+      });
     });
-  });
 
-  // Type 2: "Which concept belongs to [type]?" 
+  // Type 2: "Which concept belongs to [type]?"
   const typeGroups: Record<string, any[]> = {};
   usableNodes.forEach((n: any) => {
     const t = n.type || 'concept';
@@ -56,27 +58,29 @@ function generateQuestionsFromGraph(data: any): QuizQuestion[] {
     typeGroups[t].push(n);
   });
 
-  Object.entries(typeGroups).slice(0, 2).forEach(([type, group], idx) => {
-    if (group.length < 1 || usableNodes.length < 4) return;
-    const correct = group[0];
-    const wrongs = usableNodes
-      .filter((n: any) => (n.type || 'concept') !== type)
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 3);
-    if (wrongs.length < 3) return;
+  Object.entries(typeGroups)
+    .slice(0, 2)
+    .forEach(([type, group]) => {
+      if (group.length < 1 || usableNodes.length < 4) return;
+      const correct = group[0];
+      const wrongs = usableNodes
+        .filter((n: any) => (n.type || 'concept') !== type)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+      if (wrongs.length < 3) return;
 
-    const wrongLabels = [...new Set<string>(wrongs.map((w: any) => w.label))].filter(l => l !== correct.label);
-    if (wrongLabels.length < 3) return;
-    const options = shuffle([correct.label, ...wrongLabels]);
-    questions.push({
-      id: questions.length,
-      question: `Which of these is classified as a "${formatType(type)}" concept?`,
-      options,
-      correctIndex: options.indexOf(correct.label),
-      conceptLabel: correct.label,
-      difficulty: 'hard',
+      const wrongLabels = [...new Set<string>(wrongs.map((w: any) => w.label))].filter(l => l !== correct.label);
+      if (wrongLabels.length < 3) return;
+      const options = shuffle([correct.label, ...wrongLabels]);
+      questions.push({
+        id: questions.length,
+        question: `Which of these is classified as a "${formatType(type)}" concept?`,
+        options,
+        correctIndex: options.indexOf(correct.label),
+        conceptLabel: correct.label,
+        difficulty: 'hard',
+      });
     });
-  });
 
   // Ensure at least 3 questions
   if (questions.length < 3) {
@@ -108,64 +112,90 @@ function shuffle<T>(arr: T[]): T[] {
 function getFallbackQuestions(): QuizQuestion[] {
   return [
     {
-      id: 0, question: 'What is the primary purpose of a knowledge graph?',
-      options: ['Organizing semantic relationships between concepts', 'Storing large binary files', 'Rendering 3D graphics', 'Compiling source code'],
-      correctIndex: 0, conceptLabel: 'Knowledge Graph', difficulty: 'easy',
+      id: 0,
+      question: 'What is the primary purpose of a knowledge graph?',
+      options: [
+        'Organizing semantic relationships between concepts',
+        'Storing large binary files',
+        'Rendering 3D graphics',
+        'Compiling source code',
+      ],
+      correctIndex: 0,
+      conceptLabel: 'Knowledge Graph',
+      difficulty: 'easy',
     },
     {
-      id: 1, question: 'Which technique is used for extracting entities from text?',
+      id: 1,
+      question: 'Which technique is used for extracting entities from text?',
       options: ['Gradient Descent', 'Named Entity Recognition (NER)', 'Binary Search', 'Fourier Transform'],
-      correctIndex: 1, conceptLabel: 'NER', difficulty: 'medium',
+      correctIndex: 1,
+      conceptLabel: 'NER',
+      difficulty: 'medium',
     },
     {
-      id: 2, question: 'What does "semantic similarity" measure?',
-      options: ['File size comparison', 'Network latency', 'Meaning closeness between concepts', 'Pixel color difference'],
-      correctIndex: 2, conceptLabel: 'Semantics', difficulty: 'easy',
+      id: 2,
+      question: 'What does "semantic similarity" measure?',
+      options: [
+        'File size comparison',
+        'Network latency',
+        'Meaning closeness between concepts',
+        'Pixel color difference',
+      ],
+      correctIndex: 2,
+      conceptLabel: 'Semantics',
+      difficulty: 'easy',
     },
     {
-      id: 3, question: 'In a mind-map, what is the root node?',
+      id: 3,
+      question: 'In a mind-map, what is the root node?',
       options: ['A leaf concept', 'The central/main topic', 'An edge label', 'A file extension'],
-      correctIndex: 1, conceptLabel: 'Mind Map', difficulty: 'medium',
+      correctIndex: 1,
+      conceptLabel: 'Mind Map',
+      difficulty: 'medium',
     },
   ];
 }
 
 // ─── Particle Burst Component ───────────────────────────────────────
 function ParticleBurst({ trigger }: { trigger: number }) {
-  const particles = useMemo(() => 
-    Array.from({ length: 18 }, (_, i) => ({
-      id: i,
-      angle: (i / 18) * 360,
-      distance: 60 + Math.random() * 80,
-      size: 3 + Math.random() * 5,
-      delay: Math.random() * 0.15,
-      color: ['#0891b2', '#7c3aed', '#059669', '#f59e0b', '#ec4899'][i % 5],
-    })), [trigger]);
+  const particles = useMemo(
+    () =>
+      Array.from({ length: 18 }, (_, i) => ({
+        id: i,
+        angle: (i / 18) * 360,
+        distance: 60 + Math.random() * 80,
+        size: 3 + Math.random() * 5,
+        delay: Math.random() * 0.15,
+        color: ['#0891b2', '#7c3aed', '#059669', '#f59e0b', '#ec4899'][i % 5],
+      })),
+    [trigger],
+  );
 
   return (
     <AnimatePresence>
-      {trigger > 0 && particles.map(p => (
-        <motion.div
-          key={`${trigger}-${p.id}`}
-          className="absolute rounded-full pointer-events-none"
-          style={{
-            width: p.size,
-            height: p.size,
-            backgroundColor: p.color,
-            left: '50%',
-            top: '50%',
-          }}
-          initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
-          animate={{
-            x: Math.cos((p.angle * Math.PI) / 180) * p.distance,
-            y: Math.sin((p.angle * Math.PI) / 180) * p.distance,
-            opacity: 0,
-            scale: 0,
-          }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.7, delay: p.delay, ease: 'easeOut' }}
-        />
-      ))}
+      {trigger > 0 &&
+        particles.map(p => (
+          <motion.div
+            key={`${trigger}-${p.id}`}
+            className="absolute rounded-full pointer-events-none"
+            style={{
+              width: p.size,
+              height: p.size,
+              backgroundColor: p.color,
+              left: '50%',
+              top: '50%',
+            }}
+            initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+            animate={{
+              x: Math.cos((p.angle * Math.PI) / 180) * p.distance,
+              y: Math.sin((p.angle * Math.PI) / 180) * p.distance,
+              opacity: 0,
+              scale: 0,
+            }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7, delay: p.delay, ease: 'easeOut' }}
+          />
+        ))}
     </AnimatePresence>
   );
 }
@@ -188,9 +218,27 @@ function QuestionCard({
 }) {
   const [burstCount, setBurstCount] = useState(0);
   const difficultyConfig = {
-    easy: { label: 'EASY', color: 'text-tertiary', bg: 'bg-tertiary/10', border: 'border-tertiary/20', glow: 'shadow-tertiary/10' },
-    medium: { label: 'MEDIUM', color: 'text-primary', bg: 'bg-primary/10', border: 'border-primary/20', glow: 'shadow-primary/10' },
-    hard: { label: 'HARD', color: 'text-secondary', bg: 'bg-secondary/10', border: 'border-secondary/20', glow: 'shadow-secondary/10' },
+    easy: {
+      label: 'EASY',
+      color: 'text-tertiary',
+      bg: 'bg-tertiary/10',
+      border: 'border-tertiary/20',
+      glow: 'shadow-tertiary/10',
+    },
+    medium: {
+      label: 'MEDIUM',
+      color: 'text-primary',
+      bg: 'bg-primary/10',
+      border: 'border-primary/20',
+      glow: 'shadow-primary/10',
+    },
+    hard: {
+      label: 'HARD',
+      color: 'text-secondary',
+      bg: 'bg-secondary/10',
+      border: 'border-secondary/20',
+      glow: 'shadow-secondary/10',
+    },
   };
   const dc = difficultyConfig[question.difficulty];
 
@@ -239,7 +287,14 @@ function QuestionCard({
             </p>
           </div>
         </div>
-        <span className={cn('justify-self-start px-4 py-1.5 max-lg:shrink-0 rounded-full text-[10px] font-black uppercase tracking-widest border', dc.bg, dc.color, dc.border)}>
+        <span
+          className={cn(
+            'justify-self-start px-4 py-1.5 max-lg:shrink-0 rounded-full text-[10px] font-black uppercase tracking-widest border',
+            dc.bg,
+            dc.color,
+            dc.border,
+          )}
+        >
           {dc.label}
         </span>
       </div>
@@ -270,11 +325,16 @@ function QuestionCard({
               disabled={isRevealed}
               className={cn(
                 'relative text-left p-4 sm:p-5 rounded-2xl border-2 transition-all duration-300 group overflow-hidden',
-                !isRevealed && !isSelected && 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5',
+                !isRevealed &&
+                  !isSelected &&
+                  'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5',
                 !isRevealed && isSelected && 'border-primary bg-primary/5 shadow-md shadow-primary/10',
                 showCorrect && 'border-tertiary bg-tertiary/5 shadow-md shadow-tertiary/10',
                 showWrong && 'border-red-400 bg-red-50 dark:bg-red-950/40 shadow-md shadow-red-100',
-                isRevealed && !isSelected && !isCorrect && 'opacity-40 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800',
+                isRevealed &&
+                  !isSelected &&
+                  !isCorrect &&
+                  'opacity-40 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800',
               )}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -284,43 +344,51 @@ function QuestionCard({
             >
               {/* Hover shimmer */}
               {!isRevealed && (
-                <motion.div
-                  className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700"
-                />
+                <motion.div className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
               )}
 
               <div className="flex items-start gap-3 sm:gap-4 relative z-10">
-                <div className={cn(
-                  'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold transition-all duration-300',
-                  !isRevealed && !isSelected && 'bg-slate-100 dark:bg-slate-700 text-slate-500 group-hover:bg-primary/10 group-hover:text-primary',
-                  !isRevealed && isSelected && 'bg-primary text-on-primary',
-                  showCorrect && 'bg-tertiary text-white',
-                  showWrong && 'bg-red-400 text-white',
-                )}>
+                <div
+                  className={cn(
+                    'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold transition-all duration-300',
+                    !isRevealed &&
+                      !isSelected &&
+                      'bg-slate-100 dark:bg-slate-700 text-slate-500 group-hover:bg-primary/10 group-hover:text-primary',
+                    !isRevealed && isSelected && 'bg-primary text-on-primary',
+                    showCorrect && 'bg-tertiary text-white',
+                    showWrong && 'bg-red-400 text-white',
+                  )}
+                >
                   {showCorrect ? (
                     <motion.span
                       className="material-symbols-outlined text-base"
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
                       transition={{ type: 'spring', stiffness: 400, damping: 15 }}
-                    >check</motion.span>
+                    >
+                      check
+                    </motion.span>
                   ) : showWrong ? (
                     <motion.span
                       className="material-symbols-outlined text-base"
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
                       transition={{ type: 'spring', stiffness: 400, damping: 15 }}
-                    >close</motion.span>
+                    >
+                      close
+                    </motion.span>
                   ) : (
                     String.fromCharCode(65 + optIdx) // A, B, C, D
                   )}
                 </div>
-                <p className={cn(
-                  'max-lg:min-w-0 max-lg:break-words text-sm font-medium leading-relaxed pt-1.5 transition-colors',
-                  showCorrect && 'text-tertiary font-semibold',
-                  showWrong && 'text-red-500 dark:text-red-300 line-through',
-                  !isRevealed && 'text-slate-700',
-                )}>
+                <p
+                  className={cn(
+                    'max-lg:min-w-0 max-lg:break-words text-sm font-medium leading-relaxed pt-1.5 transition-colors',
+                    showCorrect && 'text-tertiary font-semibold',
+                    showWrong && 'text-red-500 dark:text-red-300 line-through',
+                    !isRevealed && 'text-slate-700',
+                  )}
+                >
                   {opt}
                 </p>
               </div>
@@ -343,16 +411,20 @@ function QuestionCard({
             animate={{ opacity: 1, y: 0, height: 'auto' }}
             transition={{ duration: 0.4, ease: 'easeOut' }}
           >
-            <span className={cn(
-              'material-symbols-outlined text-2xl max-lg:shrink-0',
-              selectedAnswer === question.correctIndex ? 'text-tertiary' : 'text-red-400',
-            )}>
+            <span
+              className={cn(
+                'material-symbols-outlined text-2xl max-lg:shrink-0',
+                selectedAnswer === question.correctIndex ? 'text-tertiary' : 'text-red-400',
+              )}
+            >
               {selectedAnswer === question.correctIndex ? 'emoji_events' : 'lightbulb'}
             </span>
-            <p className={cn(
-              'max-lg:min-w-0 max-lg:break-words text-sm font-medium',
-              selectedAnswer === question.correctIndex ? 'text-tertiary' : 'text-red-600 dark:text-red-300',
-            )}>
+            <p
+              className={cn(
+                'max-lg:min-w-0 max-lg:break-words text-sm font-medium',
+                selectedAnswer === question.correctIndex ? 'text-tertiary' : 'text-red-600 dark:text-red-300',
+              )}
+            >
               {selectedAnswer === question.correctIndex
                 ? 'Brilliant! You nailed it. Keep the momentum going!'
                 : `Not quite — the correct answer is "${question.options[question.correctIndex]}".`}
@@ -443,18 +515,21 @@ export function ScrollQuiz({ data }: { data: any }) {
     if (top < 80) window.scrollTo({ top: window.scrollY + top - 80, behavior: 'instant' });
   }, [currentIndex, isCompleted]);
 
-  const handleAnswer = useCallback((optIdx: number) => {
-    setAnswers(prev => {
-      const n = [...prev];
-      n[currentIndex] = optIdx;
-      return n;
-    });
-    setRevealed(prev => {
-      const n = [...prev];
-      n[currentIndex] = true;
-      return n;
-    });
-  }, [currentIndex]);
+  const handleAnswer = useCallback(
+    (optIdx: number) => {
+      setAnswers(prev => {
+        const n = [...prev];
+        n[currentIndex] = optIdx;
+        return n;
+      });
+      setRevealed(prev => {
+        const n = [...prev];
+        n[currentIndex] = true;
+        return n;
+      });
+    },
+    [currentIndex],
+  );
 
   const goNext = useCallback(() => {
     if (currentIndex < questions.length - 1) {
@@ -487,16 +562,15 @@ export function ScrollQuiz({ data }: { data: any }) {
   return (
     <div ref={containerRef} className="relative">
       {/* Section Header */}
-      <motion.div
-        className="mb-14 max-md:mb-10 lg:mb-10"
-        style={{ y: parallaxY }}
-      >
+      <motion.div className="mb-14 max-md:mb-10 lg:mb-10" style={{ y: parallaxY }}>
         <div className="flex items-center gap-3 sm:gap-4 mb-4">
           <div className="p-3 bg-gradient-to-br from-secondary/20 to-primary/20 rounded-2xl shrink-0">
             <span className="material-symbols-outlined text-secondary text-2xl">quiz</span>
           </div>
           <div className="max-lg:min-w-0">
-            <h3 className="text-2xl sm:text-3xl font-headline font-bold text-slate-900 dark:text-slate-100">Knowledge Check</h3>
+            <h3 className="text-2xl sm:text-3xl font-headline font-bold text-slate-900 dark:text-slate-100">
+              Knowledge Check
+            </h3>
             <p className="text-[10px] font-black uppercase tracking-[0.15em] sm:tracking-[0.25em] text-on-surface-variant opacity-50 mt-1">
               Scroll-driven assessment • {questions.length} Questions
             </p>
@@ -505,7 +579,10 @@ export function ScrollQuiz({ data }: { data: any }) {
       </motion.div>
 
       {/* Quiz Container */}
-      <div ref={cardRef} className="relative bg-surface-container-low rounded-[40px] max-md:rounded-[28px] max-md:bg-surface-container-lowest max-md:dark:bg-[#172033] border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div
+        ref={cardRef}
+        className="relative bg-surface-container-low rounded-[40px] max-md:rounded-[28px] max-md:bg-surface-container-lowest max-md:dark:bg-[#172033] border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden"
+      >
         {/* Decorative background blobs */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <motion.div
@@ -537,7 +614,9 @@ export function ScrollQuiz({ data }: { data: any }) {
           <div className="flex items-center gap-3 shrink-0">
             <div className="flex items-center gap-1 px-4 py-2 bg-tertiary/10 rounded-full">
               <span className="material-symbols-outlined text-tertiary text-sm">emoji_events</span>
-              <span className="text-xs font-bold text-tertiary">{score}/{questions.length}</span>
+              <span className="text-xs font-bold text-tertiary">
+                {score}/{questions.length}
+              </span>
             </div>
           </div>
         </div>
@@ -569,8 +648,12 @@ export function ScrollQuiz({ data }: { data: any }) {
                   <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
                     <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" strokeWidth="8" />
                     <motion.circle
-                      cx="60" cy="60" r="50" fill="none"
-                      stroke="url(#scoreGradient)" strokeWidth="8"
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      fill="none"
+                      stroke="url(#scoreGradient)"
+                      strokeWidth="8"
                       strokeLinecap="round"
                       strokeDasharray={2 * Math.PI * 50}
                       initial={{ strokeDashoffset: 2 * Math.PI * 50 }}
@@ -594,7 +677,9 @@ export function ScrollQuiz({ data }: { data: any }) {
                     >
                       {scorePercent}%
                     </motion.span>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant opacity-50">Score</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant opacity-50">
+                      Score
+                    </span>
                   </div>
                 </div>
 
@@ -604,7 +689,11 @@ export function ScrollQuiz({ data }: { data: any }) {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.5 }}
                 >
-                  {scorePercent >= 80 ? '🎉 Outstanding!' : scorePercent >= 50 ? '👏 Well Done!' : '💪 Keep Practicing!'}
+                  {scorePercent >= 80
+                    ? '🎉 Outstanding!'
+                    : scorePercent >= 50
+                      ? '👏 Well Done!'
+                      : '💪 Keep Practicing!'}
                 </motion.h3>
                 <motion.p
                   className="text-on-surface-variant font-medium mb-8 max-w-md"
@@ -613,9 +702,11 @@ export function ScrollQuiz({ data }: { data: any }) {
                   transition={{ delay: 0.7 }}
                 >
                   You answered {score} out of {questions.length} questions correctly.
-                  {scorePercent >= 80 ? ' Your mastery of this topic is impressive!' :
-                    scorePercent >= 50 ? ' You have a solid foundation. Review the missed concepts.' :
-                      ' Revisit the knowledge graph to deepen your understanding.'}
+                  {scorePercent >= 80
+                    ? ' Your mastery of this topic is impressive!'
+                    : scorePercent >= 50
+                      ? ' You have a solid foundation. Review the missed concepts.'
+                      : ' Revisit the knowledge graph to deepen your understanding.'}
                 </motion.p>
 
                 <motion.div
@@ -671,7 +762,9 @@ export function ScrollQuiz({ data }: { data: any }) {
               transition={{ duration: 2, repeat: Infinity }}
             >
               <span className="material-symbols-outlined text-sm text-on-surface-variant">swipe_up</span>
-              <span className="text-[8px] font-bold uppercase tracking-widest text-on-surface-variant">Scroll or Click</span>
+              <span className="text-[8px] font-bold uppercase tracking-widest text-on-surface-variant">
+                Scroll or Click
+              </span>
             </motion.div>
 
             <button

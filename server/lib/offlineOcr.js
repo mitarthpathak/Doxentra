@@ -24,11 +24,14 @@ export async function recognizeScannedPdf(pdfBuffer, options = {}) {
     const selected = options.pageNumbers || Array.from({ length: renderer.pageCount }, (_, i) => i + 1);
     let completed = 0;
     for (const pageNumber of selected) {
-      if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > renderer.pageCount) throw new RangeError('Invalid PDF page number.');
+      if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > renderer.pageCount)
+        throw new RangeError('Invalid PDF page number.');
       const image = await renderer.render(pageNumber);
       pages[pageNumber - 1] = (await recognizeImageBuffer(image.data, options)).text;
       await options.onPage?.(pageNumber, ++completed);
     }
     return { pages, pageCount: renderer.pageCount, textLayer: 'scanned', ocrUsed: true };
-  } finally { await renderer.close(); }
+  } finally {
+    await renderer.close();
+  }
 }

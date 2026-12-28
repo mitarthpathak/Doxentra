@@ -18,15 +18,26 @@ test.after(() => server.close());
 
 const invoice = JSON.parse(readFileSync(new URL('./fixtures/gemini/invoice.json', import.meta.url)));
 const invoiceLines = [
-  'TAX INVOICE', 'Invoice No: INV-2024-0042', 'Date: 12/03/2024', 'Seller: Example Traders Pvt Ltd',
-  'GSTIN: 27AAACE1234F1Z6', 'Bill To: Sample Retail Co', 'Subtotal: Rs. 1,000.00', 'GST 18%: Rs. 180.00', 'Total: Rs. 1,180.00',
+  'TAX INVOICE',
+  'Invoice No: INV-2024-0042',
+  'Date: 12/03/2024',
+  'Seller: Example Traders Pvt Ltd',
+  'GSTIN: 27AAACE1234F1Z6',
+  'Bill To: Sample Retail Co',
+  'Subtotal: Rs. 1,000.00',
+  'GST 18%: Rs. 180.00',
+  'Total: Rs. 1,180.00',
 ];
 const invoicePdf = makePdf([invoiceLines]);
 
 async function extract(files, token) {
   const fd = new FormData();
   for (const [bytes, name, type] of files) fd.append('files', new Blob([bytes], { type }), name);
-  const r = await fetch(base + '/extract', { method: 'POST', body: fd, headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const r = await fetch(base + '/extract', {
+    method: 'POST',
+    body: fd,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
   return { status: r.status, body: await r.json() };
 }
 
@@ -137,21 +148,25 @@ test('extract validates the request', async () => {
   r = await fetch(base + '/extract', { method: 'POST', body: fd });
   assert.equal(r.status, 400);
   assert.match((await r.json()).error, /Too many files/);
-  r = (await extract([[Buffer.from('hello'), 'notes.txt', 'text/plain']]));
+  r = await extract([[Buffer.from('hello'), 'notes.txt', 'text/plain']]);
   assert.equal(r.status, 400);
 });
 
 test('extraction-only documents do not appear as concept maps in history', async () => {
   const email = `x${Date.now()}@example.com`;
   const signup = await fetch(base + '/auth/signup', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password: 'secret12', phone: '1', age: 20 }),
   });
   const { token } = await signup.json();
   const fake = fakeGemini([{ json: invoice }]);
   setGeminiClient(fake);
   try {
-    const r = await extract([[makePdf([['Unique document for the history check, with enough characters.']]), 'h.pdf', 'application/pdf']], token);
+    const r = await extract(
+      [[makePdf([['Unique document for the history check, with enough characters.']]), 'h.pdf', 'application/pdf']],
+      token,
+    );
     assert.equal(r.status, 200);
   } finally {
     setGeminiClient(null);
@@ -197,7 +212,9 @@ test('planted inconsistencies come back as issues', async () => {
     const { body } = await extract([[pdf, 'bad.pdf', 'application/pdf']]);
     const { issues } = body.documents[0];
     assert.ok(issues.some(i => i.severity === 'error' && i.type === 'missing' && i.fieldKeys.includes('seller_gstin')));
-    assert.ok(issues.some(i => i.severity === 'error' && i.type === 'inconsistent' && i.fieldKeys.includes('total_amount')));
+    assert.ok(
+      issues.some(i => i.severity === 'error' && i.type === 'inconsistent' && i.fieldKeys.includes('total_amount')),
+    );
   } finally {
     setGeminiClient(null);
   }

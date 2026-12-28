@@ -20,8 +20,21 @@ const AI_BUDGET_MS = 48_000;
 const MAX_ATTEMPTS = 2;
 
 /** Rough progress per stage, shown while an item is processed. */
-export const STAGE_PROGRESS = { queued: 0, downloading: 8, reading: 18, local_ocr: 22, reading_groq: 22, reading_groq_quota: 22,
-  extracting: 30, local_extract: 30, ocr_crosscheck: 70, ocr_reprocessing: 78, validating: 90, saving: 96, done: 100 };
+export const STAGE_PROGRESS = {
+  queued: 0,
+  downloading: 8,
+  reading: 18,
+  local_ocr: 22,
+  reading_groq: 22,
+  reading_groq_quota: 22,
+  extracting: 30,
+  local_extract: 30,
+  ocr_crosscheck: 70,
+  ocr_reprocessing: 78,
+  validating: 90,
+  saving: 96,
+  done: 100,
+};
 
 export async function createExtractionJob(owner, items) {
   return createJob({
@@ -53,7 +66,19 @@ export async function processJobItem(job, itemId) {
   if (!quotaReady(item)) return;
   const stale = item.status === 'running' && !leaseValid(item);
   if (stale && (item.attempts || 0) >= MAX_ATTEMPTS) {
-    await updateJobItem(job._id, item.id, { status: 'failed', stage: 'failed', errorStage: item.stage, stageStartedAt: new Date(), error: 'Processing took too long. Please try uploading this file again.', finishedAt: new Date() }, { leaseUntil: item.leaseUntil });
+    await updateJobItem(
+      job._id,
+      item.id,
+      {
+        status: 'failed',
+        stage: 'failed',
+        errorStage: item.stage,
+        stageStartedAt: new Date(),
+        error: 'Processing took too long. Please try uploading this file again.',
+        finishedAt: new Date(),
+      },
+      { leaseUntil: item.leaseUntil },
+    );
     return;
   }
   const leased = await leaseJobItem(job._id, item.id, LEASE_MS);
@@ -72,7 +97,8 @@ export async function runItem(job, itemId) {
   const set = patch => {
     const update = updates.then(async () => {
       if (patch.stage && patch.stage !== stage) patch.stageStartedAt = new Date();
-      if (isPrivacyMode() && (!patch.status || patch.status === 'running')) patch.leaseUntil = new Date(Date.now() + LEASE_MS);
+      if (isPrivacyMode() && (!patch.status || patch.status === 'running'))
+        patch.leaseUntil = new Date(Date.now() + LEASE_MS);
       const updated = await updateJobItem(job._id, itemId, patch, { leaseUntil });
       if (!updated) throw new Error('Processing lease is no longer owned by this request');
       if (patch.leaseUntil) leaseUntil = patch.leaseUntil;
@@ -84,28 +110,50 @@ export async function runItem(job, itemId) {
     return update;
   };
   // Local OCR may process many pages or wait behind another upload.
-  const heartbeat = isPrivacyMode() ? setInterval(() => {
-    void set({}).catch(err => console.error('[Jobs] local OCR lease renewal failed:', err.message));
-  }, 25_000) : null;
+  const heartbeat = isPrivacyMode()
+    ? setInterval(() => {
+        void set({}).catch(err => console.error('[Jobs] local OCR lease renewal failed:', err.message));
+      }, 25_000)
+    : null;
   heartbeat?.unref?.();
-  const fail = error => set({ status: 'failed', stage: 'failed', errorStage: stage, error, finishedAt: new Date(), elapsedMs: Date.now() - startedAt });
-  const deferForQuota = (error, retryAt) => set({
-    status: 'queued', stage: 'retrying', retryStage: stage, lastError: error,
-    attempts: 0, leaseUntil: null, error: null,
-    nextAttemptAt: new Date(Math.max(Date.now() + 1000, Number(retryAt) || Date.now() + 60_000)),
-  });
+  const fail = error =>
+    set({
+      status: 'failed',
+      stage: 'failed',
+      errorStage: stage,
+      error,
+      finishedAt: new Date(),
+      elapsedMs: Date.now() - startedAt,
+    });
+  const deferForQuota = (error, retryAt) =>
+    set({
+      status: 'queued',
+      stage: 'retrying',
+      retryStage: stage,
+      lastError: error,
+      attempts: 0,
+      leaseUntil: null,
+      error: null,
+      nextAttemptAt: new Date(Math.max(Date.now() + 1000, Number(retryAt) || Date.now() + 60_000)),
+    });
   // Retry in a fresh bounded request, including a slow transient OCR timeout.
-  const retryOrFail = (error, retryable) => retryable && item.attempts < MAX_ATTEMPTS
-    ? set({ status: 'queued', stage: 'retrying', retryStage: stage, lastError: error, leaseUntil: null, error: null })
-    : fail(error);
+  const retryOrFail = (error, retryable) =>
+    retryable && item.attempts < MAX_ATTEMPTS
+      ? set({ status: 'queued', stage: 'retrying', retryStage: stage, lastError: error, leaseUntil: null, error: null })
+      : fail(error);
   try {
     await set({ stage: 'downloading', progress: STAGE_PROGRESS.downloading });
     const ref = { path: item.storagePath, driver: item.storageDriver, mimeType: item.mimeType, size: item.size };
     const buffer = await getObject(ref, { deadline: startedAt + AI_BUDGET_MS });
     if (!buffer) return await fail('The uploaded file could not be found. Please upload it again.');
-    if (buffer.length > maxUploadBytes()) return await fail(`File is too large. Maximum size is ${Math.round(maxUploadBytes() / 1024 / 1024)} MB.`);
+    if (buffer.length > maxUploadBytes())
+      return await fail(`File is too large. Maximum size is ${Math.round(maxUploadBytes() / 1024 / 1024)} MB.`);
     const owner = job.userId ? { _id: job.userId } : job.guestId ? { guestId: job.guestId } : null;
-    const fileType = detectFileType(buffer, { originalname: item.filename, mimetype: item.mimeType }, { maxBytes: maxUploadBytes() });
+    const fileType = detectFileType(
+      buffer,
+      { originalname: item.filename, mimetype: item.mimeType },
+      { maxBytes: maxUploadBytes() },
+    );
     const process = fileType.kind === 'pdf' ? processPdfChunk : processDocument;
     const result = await process(
       { buffer, originalname: item.filename, mimetype: item.mimeType, size: buffer.length },
@@ -115,17 +163,30 @@ export async function runItem(job, itemId) {
         requirePersistence: true,
         deadline: startedAt + AI_BUDGET_MS,
         checkpoint: item.checkpoint,
-        saveCheckpoint: checkpoint => set({ checkpoint, status: 'queued', stage: 'extracting', attempts: 0, leaseUntil: null,
-          pageProgress: { ...pageProgress, pagesCompleted: checkpoint.nextPage },
-          progress: Math.round(90 * checkpoint.nextPage / checkpoint.pageCount) }),
+        saveCheckpoint: checkpoint =>
+          set({
+            checkpoint,
+            status: 'queued',
+            stage: 'extracting',
+            attempts: 0,
+            leaseUntil: null,
+            pageProgress: { ...pageProgress, pagesCompleted: checkpoint.nextPage },
+            progress: Math.round((90 * checkpoint.nextPage) / checkpoint.pageCount),
+          }),
         fileRef: { ...ref, size: buffer.length },
         quality: item.quality,
         onPageProgress: pages => set({ pageProgress: pages }),
         onStage: stage => {
           const phase = STAGE_PROGRESS[stage] ?? 50;
-          const progress = pageProgress?.chunkCount > 1
-            ? Math.round(90 * (pageProgress.pagesCompleted + (pageProgress.pageEnd - pageProgress.pageStart + 1) * phase / 100) / pageProgress.pageCount)
-            : phase;
+          const progress =
+            pageProgress?.chunkCount > 1
+              ? Math.round(
+                  (90 *
+                    (pageProgress.pagesCompleted +
+                      ((pageProgress.pageEnd - pageProgress.pageStart + 1) * phase) / 100)) /
+                    pageProgress.pageCount,
+                )
+              : phase;
           return set({ stage, progress });
         },
       },
@@ -138,22 +199,39 @@ export async function runItem(job, itemId) {
       return await retryOrFail(result.error, result.retryable);
     }
     await set({
-      status: 'done', stage: 'done', progress: 100, checkpoint: null, documentId: result.id, cached: Boolean(result.cached),
+      status: 'done',
+      stage: 'done',
+      progress: 100,
+      checkpoint: null,
+      documentId: result.id,
+      cached: Boolean(result.cached),
       ...(pageProgress ? { pageProgress: { ...pageProgress, pagesCompleted: pageProgress.pageCount } } : {}),
-      ...(result.warning ? { warning: result.warning } : {}), finishedAt: new Date(), elapsedMs: Date.now() - startedAt,
+      ...(result.warning ? { warning: result.warning } : {}),
+      finishedAt: new Date(),
+      elapsedMs: Date.now() - startedAt,
     });
-    console.log(`[Jobs] ${item.filename}: ${result.docType}${result.cached ? ' (cached)' : ''} in ${Date.now() - startedAt}ms`);
+    console.log(
+      `[Jobs] ${item.filename}: ${result.docType}${result.cached ? ' (cached)' : ''} in ${Date.now() - startedAt}ms`,
+    );
   } catch (err) {
     console.error('[Jobs] item failed:', err.code || err.status || err.name);
     if (isGeminiRateLimit(err)) {
-      await deferForQuota('Gemini quota is temporarily unavailable; this uploaded file will retry automatically.', err.retryAt);
+      await deferForQuota(
+        'Gemini quota is temporarily unavailable; this uploaded file will retry automatically.',
+        err.retryAt,
+      );
       return;
     }
-    const error = stage === 'downloading'
-      ? 'The file was uploaded, but it could not be downloaded from storage. Please try again.'
-      : 'Something went wrong while reading this file. Please try again.';
-    await retryOrFail(error, Boolean(isTransientError(err))).catch(error => console.error('[Jobs] status update failed:', error.message));
-  } finally { clearInterval(heartbeat); }
+    const error =
+      stage === 'downloading'
+        ? 'The file was uploaded, but it could not be downloaded from storage. Please try again.'
+        : 'Something went wrong while reading this file. Please try again.';
+    await retryOrFail(error, Boolean(isTransientError(err))).catch(error =>
+      console.error('[Jobs] status update failed:', error.message),
+    );
+  } finally {
+    clearInterval(heartbeat);
+  }
 }
 
 /** Overall state of a job from its items. */

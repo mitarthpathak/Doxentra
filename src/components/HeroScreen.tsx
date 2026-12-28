@@ -19,7 +19,8 @@ function GradientLetters({ text, delay }: { text: string; delay: number }) {
     // offsetLeft/offsetWidth ignore transforms, so letters in flight measure at rest.
     const measure = () => {
       word.style.setProperty('--w', `${word.offsetWidth}px`);
-      for (const letter of Array.from(word.children) as HTMLElement[]) letter.style.setProperty('--o', `${letter.offsetLeft}px`);
+      for (const letter of Array.from(word.children) as HTMLElement[])
+        letter.style.setProperty('--o', `${letter.offsetLeft}px`);
     };
     measure();
     // Font loading and breakpoints change the letter widths.
@@ -66,17 +67,19 @@ export function HeroScreen(props: HeroScreenProps) {
 function WideHero({ onStartJourney, onOpenSaved, isSignedIn }: HeroScreenProps) {
   return (
     <div className="flex flex-col items-center text-center space-y-10 sm:space-y-12 py-8 sm:py-12">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="px-4 py-1.5 bg-primary/10 border border-primary/20 rounded-full flex items-center gap-2"
       >
         <span className="material-symbols-outlined text-xs text-primary">auto_awesome</span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Intelligent Graphing Engine</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
+          Intelligent Graphing Engine
+        </span>
       </motion.div>
 
       <div className="space-y-8 max-w-3xl">
-        <motion.h2 
+        <motion.h2
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
@@ -113,7 +116,13 @@ function WideHero({ onStartJourney, onOpenSaved, isSignedIn }: HeroScreenProps) 
                 className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent"
                 initial={{ x: '-100%' }}
                 animate={{ x: ['-100%', '200%'] }}
-                transition={{ delay: HIGHLIGHT_END + 0.6, duration: 3, repeat: Infinity, repeatDelay: 4, ease: 'easeInOut' }}
+                transition={{
+                  delay: HIGHLIGHT_END + 0.6,
+                  duration: 3,
+                  repeat: Infinity,
+                  repeatDelay: 4,
+                  ease: 'easeInOut',
+                }}
               />
             </span>
             {/* Underline glow */}
@@ -131,20 +140,27 @@ function WideHero({ onStartJourney, onOpenSaved, isSignedIn }: HeroScreenProps) 
           transition={{ delay: 0.8, duration: 0.6 }}
           className="text-on-surface-variant text-lg sm:text-xl leading-relaxed max-w-xl"
         >
-          Transform fragmented data into a cohesive ecosystem. Our AI-driven engine maps relationships across disciplines, turning noise into a high-fidelity knowledge graph.
+          Transform fragmented data into a cohesive ecosystem. Our AI-driven engine maps relationships across
+          disciplines, turning noise into a high-fidelity knowledge graph.
         </motion.p>
       </div>
 
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.0, duration: 0.6 }}
         className="flex flex-col gap-4 w-full max-w-xs"
       >
-        <button onClick={onStartJourney} className="bg-primary text-on-primary font-bold py-4 rounded-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_4px_16px_rgba(8,145,178,0.25)]">
+        <button
+          onClick={onStartJourney}
+          className="bg-primary text-on-primary font-bold py-4 rounded-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_4px_16px_rgba(8,145,178,0.25)]"
+        >
           Start Your Journey <span className="material-symbols-outlined">arrow_forward</span>
         </button>
-        <button onClick={onOpenSaved} className="bg-surface-container-high text-on-surface font-bold py-4 rounded-xl hover:bg-surface-bright transition-colors">
+        <button
+          onClick={onOpenSaved}
+          className="bg-surface-container-high text-on-surface font-bold py-4 rounded-xl hover:bg-surface-bright transition-colors"
+        >
           {isSignedIn ? 'Open Saved Maps' : 'Sign In to Save Maps'}
         </button>
       </motion.div>
