@@ -37,7 +37,7 @@ function fallback(lines) {
     const out = /required|submit|attach|enclose|provide|mandatory|must|आवश्यक|जमा|संलग्न/i.test(line.text)
       ? patterns.filter(([, re]) => re.test(line.text) && !/remain valid|valid through|valid until|expire/i.test(line.text))
         .map(([docType]) => ({ label: `Submit ${docType.replace(/_/g, ' ')}`, kind: 'document_required', docType, sourceLineId: line.id, quote: line.text })) : [];
-    const date = line.text.match(/\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\b|\b\d{1,2}\s+[A-Za-z]+\s+\d{4}\b/);
+    const date = line.text.match(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b|\b\d{1,2}\s+[A-Za-z]+\s+\d{4}\b/);
     if (date && /certificate/i.test(line.text) && /valid (?:through|until|till)|expire(?:s|d)? (?:after|no earlier than)/i.test(line.text))
       out.push({ label: `Certificate valid through ${date[0]}`, kind: 'date_on_or_after', docType: 'certificate', fieldKey: 'valid_until', expected: date[0], sourceLineId: line.id, quote: line.text });
     return out;
@@ -57,7 +57,7 @@ export function verifyRequirements(raw, lines) {
     const fieldKey = String(r.fieldKey || '');
     const expected = String(r.expected || '').trim();
     if (kind.startsWith('date_')) {
-      const dates = [...quote.matchAll(/\b\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b|\b\d{1,2}\s+[A-Za-z]+\s+\d{4}\b/g)].map(m => parseDate(m[0]));
+      const dates = [...quote.matchAll(/\b\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}\b|\b\d{1,2}\s+[A-Za-z]+\s+\d{4}\b/g)].map(m => parseDate(m[0]));
       if (!DATE_KEYS.includes(fieldKey) || !parseDate(expected) || !dates.includes(parseDate(expected))) return [];
     }
     if (kind === 'field_equals' && (!FIELD_KEYS.includes(fieldKey) || !expected || !containsWords(quote, expected))) return [];

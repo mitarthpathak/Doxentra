@@ -53,6 +53,8 @@ if (process.argv.includes('--isolated-child')) {
       child.once('exit', code => code === 0 ? resolve() : reject(new Error('Isolated OCR runtime failed')));
     });
   } finally {
+    // Refuses to delete anything but its own temporary folder.
+    // eslint-disable-next-line no-unsafe-finally
     if (path.dirname(temporary) !== path.resolve(os.tmpdir()) || !path.basename(temporary).startsWith('doxentra-ocr-runtime-')) throw new Error('Invalid OCR check directory');
     await rm(temporary, { recursive: true, force: true });
   }

@@ -6,7 +6,6 @@ import { ocrConfig, ocrConfigHash } from '../lib/ocr/config.js';
 import { runOcrEngines } from '../lib/ocr/runner.js';
 import { crosscheckExtraction, needsReview } from '../lib/ocr/crosscheck.js';
 import { valuesAgree, compareCandidates } from '../lib/ocr/agreement.js';
-import { candidateFor } from '../lib/ocr/fieldCandidates.js';
 import { preprocessRegion } from '../lib/ocr/preprocess.js';
 import { reviewField } from '../lib/review.js';
 import { finalizeExtraction } from '../lib/pipeline.js';

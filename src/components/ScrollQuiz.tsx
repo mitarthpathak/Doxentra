@@ -56,7 +56,7 @@ function generateQuestionsFromGraph(data: any): QuizQuestion[] {
     typeGroups[t].push(n);
   });
 
-  Object.entries(typeGroups).slice(0, 2).forEach(([type, group], idx) => {
+  Object.entries(typeGroups).slice(0, 2).forEach(([type, group]) => {
     if (group.length < 1 || usableNodes.length < 4) return;
     const correct = group[0];
     const wrongs = usableNodes

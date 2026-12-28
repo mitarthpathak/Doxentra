@@ -21,7 +21,7 @@ try {
     { id: 'workspace', type: 'major', label: 'Workspace' },
     { id: 'doc:a', type: 'sub-topic', label: 'PAN Card', documentId: 'a', parentId: 'workspace' },
     { id: 'doc:b', type: 'sub-topic', label: 'Marksheet', documentId: 'b', parentId: 'workspace' },
-    ...issue.refs.map((r, i) => ({ id: `field:${r.documentId}:date_of_birth`, type: 'concept', label: `DOB: ${r.value}`, severity: 'error', documentId: r.documentId, fieldKey: r.fieldKey, parentId: `doc:${r.documentId}` })),
+    ...issue.refs.map(r => ({ id: `field:${r.documentId}:date_of_birth`, type: 'concept', label: `DOB: ${r.value}`, severity: 'error', documentId: r.documentId, fieldKey: r.fieldKey, parentId: `doc:${r.documentId}` })),
   ], edges: [{ source: 'field:a:date_of_birth', target: 'field:b:date_of_birth', kind: 'mismatch', severity: 'error', message: issue.message }] };
   await page.route('**/privacy-ui-check', r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><link rel="stylesheet" href="/src/index.css"><link rel="stylesheet" href="/fonts/fonts.css"></head><body><div id="root"></div><script type="module">
     import RefreshRuntime from '/@react-refresh';RefreshRuntime.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;

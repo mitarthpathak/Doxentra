@@ -516,7 +516,7 @@ export function buildFallbackGraph(text) {
   nodes.push(root);
   const headers = top.slice(1, 5);
   const rest = top.slice(5);
-  headers.forEach((w, i) => {
+  headers.forEach(w => {
     nodes.push({ id: `f${nodes.length}`, label: cap(w), type: 'header', importance: 8, parentId: root.id,
       desc: `Recurring term "${w}" found through frequency analysis.` });
   });

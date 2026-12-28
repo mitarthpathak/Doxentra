@@ -1,0 +1,14 @@
+# Only code is formatted. Prose, data and workflow files are laid out by hand.
+*.md
+*.json
+*.yml
+*.html
+*.webmanifest
+
+# Third-party or generated files
+public/
+docs/
+samples/
+dist/
+server/.ocr-runtime/
+server/.ocr-runtime.build/
