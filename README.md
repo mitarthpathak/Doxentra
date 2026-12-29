@@ -4,6 +4,10 @@ Doxentra turns invoices, marksheets, certificates, ID cards, notices and scans i
 
 It is built for Indian documents: Aadhaar, PAN and GSTIN checks, GST arithmetic, and Hindi and English text.
 
+**[Open the live app](https://doxentra.vercel.app)** (please try it with the files in [`samples/`](samples/), not with real IDs) · [Run it without any key](#run-it) · [Help build it](#contributing)
+
+[![CI](https://github.com/mitarthpathak/Doxentra/actions/workflows/ci.yml/badge.svg)](https://github.com/mitarthpathak/Doxentra/actions/workflows/ci.yml) [![ISC License](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
+
 ![An invoice with its summary, confidence and the errors found](docs/screenshots/document.png)
 
 ## What it does
@@ -146,6 +150,8 @@ Benchmarks against the ground truth in `samples/`: `npm run benchmark`, `npm run
 ## Contributing
 
 Pick a [good first issue](https://github.com/mitarthpathak/Doxentra/labels/good%20first%20issue) and read [CONTRIBUTING.md](CONTRIBUTING.md). You can run the whole app without an API key. The [developer guide](docs/development.md) explains the code, and [docs](docs/README.md) lists everything else.
+
+If Doxentra is useful to you, a star helps others find it.
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report security problems [privately](SECURITY.md).
 
