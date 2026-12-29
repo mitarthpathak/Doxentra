@@ -43,6 +43,24 @@ test('requireOwner sends 401 and stops an anonymous request', t => {
   assert.equal(next.mock.callCount(), 0);
 });
 
+test('requireOwner returns a retryable 503 when the account service is unavailable', t => {
+  const next = t.mock.fn();
+  const res = {
+    set: t.mock.fn(function () {
+      return this;
+    }),
+    status: t.mock.fn(function () {
+      return this;
+    }),
+    json: t.mock.fn(),
+  };
+  requireOwner({ owner: null, accountUnavailable: true }, res, next);
+  assert.deepEqual(res.set.mock.calls[0].arguments, ['Retry-After', '30']);
+  assert.equal(res.status.mock.calls[0].arguments[0], 503);
+  assert.equal(res.json.mock.calls[0].arguments[0].success, false);
+  assert.equal(next.mock.callCount(), 0);
+});
+
 test('owner helpers distinguish accounts, guests and anonymous requests', () => {
   assert.deepEqual(ownerFields(user), { userId: user._id });
   assert.equal(ownerKey(user), 'u_example');
