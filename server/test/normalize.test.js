@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FORMATS,
+  describeDate,
   asciiDigits,
   cleanValue,
   isValidPhone,
@@ -12,6 +13,14 @@ import {
   parseDate,
   parseNumber,
 } from '../lib/normalize.js';
+
+test('describeDate distinguishes impossible named dates from unknown words', () => {
+  for (const date of ['29 February 2023', 'February 29, 2023', 'April 31, 2024']) {
+    assert.equal(describeDate(date).impossible, true, date);
+  }
+  assert.equal(describeDate('February 29, 2024').iso, '2024-02-29');
+  assert.equal(describeDate('soon').impossible, false);
+});
 
 test('parseDate reads Indian day-first dates and common written forms', () => {
   assert.equal(parseDate('12/03/2024'), '2024-03-12');

@@ -316,6 +316,21 @@ test('rule ids: every issue names a catalogued rule', async () => {
   for (const i of raised) assert.ok(ids.has(i.rule), `${i.rule} (${i.message})`);
 });
 
+test('invoice: named dates distinguish impossible days from unreadable text', () => {
+  for (const [value, rule] of [
+    ['29 February 2023', 'date.impossible'],
+    ['February 29, 2023', 'date.impossible'],
+    ['April 31, 2024', 'date.impossible'],
+    ['soon', 'date.unreadable'],
+  ]) {
+    const issues = run(invoiceDoc({ fields: [{ key: 'invoice_date', value, confidence: 0.9 }] }));
+    assert.ok(
+      issues.some(issue => issue.rule === rule),
+      value,
+    );
+  }
+});
+
 test('dates: impossible calendar days and month-first dates', () => {
   const doc = normalizeExtraction({
     docType: 'certificate',
