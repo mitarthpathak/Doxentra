@@ -4,6 +4,10 @@ What changed in each [release](https://github.com/mitarthpathak/Doxentra/release
 follow [semantic versioning](https://semver.org/). Add new changes under an `## Unreleased`
 heading; [releasing.md](docs/releasing.md) explains the rest.
 
+## Unreleased
+
+- Amounts written with the minus sign after the currency, such as `₹ -1,250.50`, now stay negative instead of turning into a positive charge.
+
 ## 1.0.0
 
 The first formal release.
