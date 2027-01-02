@@ -4,6 +4,10 @@ What changed in each [release](https://github.com/mitarthpathak/Doxentra/release
 follow [semantic versioning](https://semver.org/). Add new changes under an `## Unreleased`
 heading; [releasing.md](docs/releasing.md) explains the rest.
 
+## Unreleased
+
+- Flag impossible month-first dates such as February 29, 2023 in document review.
+
 ## 1.0.0
 
 The first formal release.

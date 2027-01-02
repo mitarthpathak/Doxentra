@@ -9,6 +9,8 @@ const DEVANAGARI_DIGITS = /[०-९]/g;
 /** Replace Devanagari digits (०-९) with ASCII digits. */
 export const asciiDigits = s => String(s ?? '').replace(DEVANAGARI_DIGITS, d => String(d.charCodeAt(0) - 0x0966));
 
+const MONTH_FIRST_DATE = /^([A-Za-z]+)\.? (\d{1,2}) (\d{4})$/;
+
 const MONTHS = {
   jan: 1,
   january: 1,
@@ -89,7 +91,7 @@ export function parseDate(input) {
     return month ? isoDate(+m[3], month, +m[1]) : null;
   }
   // March 12 2024
-  if ((m = s.match(/^([A-Za-z]+)\.? (\d{1,2}) (\d{4})$/))) {
+  if ((m = s.match(MONTH_FIRST_DATE))) {
     const month = MONTHS[m[1].toLowerCase()];
     return month ? isoDate(+m[3], month, +m[2]) : null;
   }
@@ -121,6 +123,7 @@ export function describeDate(input) {
   if (iso) return { iso, monthFirst: false, impossible: false };
   // A recognisable date shape whose day does not exist (2024-02-30, 31 February 2024).
   const looksLikeDate =
+    ((m = s.match(MONTH_FIRST_DATE)) && MONTHS[m[1].toLowerCase()]) ||
     /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(s) ||
     ((m = s.match(/^(\d{1,2})[ -]([A-Za-z\u0900-\u097F]+)\.?[ -](\d{2,4})$/)) && MONTHS[m[2].toLowerCase()]);
   return { iso: null, monthFirst: false, impossible: Boolean(looksLikeDate) };
