@@ -282,6 +282,16 @@ const cellNumber = (row, i) => (i >= 0 ? parseAmount(row[i]) : null);
 const isSummaryRow = row =>
   /\b(sub\s*-?\s*total|grand\s*total|total|कुल|net amount|amount payable)\b/i.test(row.slice(0, 2).join(' '));
 
+// Invoice labels must match a summary name, not just contain the word "total".
+const isInvoiceSummaryRow = row =>
+  row
+    .slice(0, 2)
+    .some(cell =>
+      /^(?:sub\s*-?\s*total|grand\s*total|total(?: amount| tax)?|कुल|net amount|amount payable)\s*:?$/i.test(
+        String(cell ?? '').trim(),
+      ),
+    );
+
 // ─── Invoice ─────────────────────────────────────────────────────────
 function invoiceIssues(extraction, { num, date, label }) {
   const out = [];
@@ -307,7 +317,7 @@ function invoiceIssues(extraction, { num, date, label }) {
     let sum = 0;
     let counted = 0;
     items.rows.forEach((row, r) => {
-      if (isSummaryRow(row)) return;
+      if (isInvoiceSummaryRow(row)) return;
       const amount = cellNumber(row, amountCol);
       if (amount == null) return;
       sum += amount;

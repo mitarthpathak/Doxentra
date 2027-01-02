@@ -57,6 +57,45 @@ test('invoice: line items, qty × rate, tax split, GST rate and due date', () =>
   assert.equal(find(run(odd), /not a standard GST rate/).severity, 'info');
 });
 
+test('invoice: item names containing total count towards the subtotal', () => {
+  const rows = [
+    ['Total station rental', '1', '1000', '1000'],
+    ['Tripod', '1', '500', '500'],
+  ];
+  const check = rows =>
+    run(
+      invoiceDoc({
+        total: '1770',
+        fields: [
+          { key: 'subtotal', value: '1500' },
+          { key: 'tax_total', value: '270' },
+          { key: 'cgst', value: '135' },
+          { key: 'sgst', value: '135' },
+        ],
+        rows,
+      }),
+    ).filter(i => i.rule === 'invoice.items_vs_subtotal');
+  assert.deepEqual(check(rows), []);
+  for (const label of ['Total', 'Sub total', 'Subtotal', 'Grand total', 'कुल', 'Total:']) {
+    assert.deepEqual(check([...rows, [label, '', '', '1500']]), [], label);
+  }
+});
+
+test('invoice: item names containing total without quantity or rate still count', () => {
+  const issues = run(
+    invoiceDoc({
+      rows: [
+        ['Total station rental', '', '', '500'],
+        ['Tripod', '1', '500', '500'],
+      ],
+    }),
+  );
+  assert.deepEqual(
+    issues.filter(i => i.rule === 'invoice.items_vs_subtotal'),
+    [],
+  );
+});
+
 test('invoice: invalid GSTIN and PAN formats are warnings', () => {
   const issues = run(invoiceDoc({ gstin: '27AAACE1234F1X5', fields: [{ key: 'seller_pan', value: 'ABCD1234F' }] }));
   assert.equal(find(issues, /Seller GSTIN .* not a valid GSTIN/).severity, 'warning');
