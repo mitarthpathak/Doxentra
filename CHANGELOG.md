@@ -6,6 +6,8 @@ heading; [releasing.md](docs/releasing.md) explains the rest.
 
 ## Unreleased
 
+- Keep invoice items with "total" in their names in the line-item sum.
+
 - Flag impossible month-first dates such as February 29, 2023 in document review.
 
 ## 1.0.0
