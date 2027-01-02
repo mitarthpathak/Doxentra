@@ -138,8 +138,9 @@ export function parseAmount(input) {
   if (typeof input === 'number') return Number.isFinite(input) ? input : null;
   let s = asciiDigits(input).trim();
   if (!/\d/.test(s)) return null;
-  // "(1,200)" and "-1,200" are negative; "Rs. 500/-" is not.
-  const negative = /^\(.*\)$/.test(s) || /^-\s*(₹|rs\.?|inr)?\s*\d/i.test(s);
+  // "(1,200)", "-1,200" and "₹ -1,200" are negative; "Rs. 500/-" is not.
+  const negative =
+    /^\(.*\)$/.test(s) || /^-\s*(₹|rs\.?|inr)?\s*\d/i.test(s) || /^(?:₹|rs\.?|inr|rupees?)\s*-\s*\d/i.test(s);
   s = s.replace(/₹|rs\.?|inr|rupees?|\/-|only|\(|\)/gi, '').replace(/\s+/g, '');
   const m = s.match(/\d[\d,]*(?:\.\d+)?/);
   if (!m) return null;

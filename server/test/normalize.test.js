@@ -44,6 +44,9 @@ test('parseAmount handles ₹, Rs., lakh grouping and /-', () => {
   assert.equal(parseAmount('INR 2,500'), 2500);
   assert.equal(parseAmount('(1,200.50)'), -1200.5);
   assert.equal(parseAmount('-₹300'), -300);
+  assert.equal(parseAmount('₹ -1,250.50'), -1250.5, 'minus after the currency symbol');
+  assert.equal(parseAmount('INR -500'), -500, 'minus after the currency code');
+  assert.equal(parseAmount('Rs. -५००'), -500, 'minus after Rs. with Devanagari digits');
   assert.equal(parseAmount('Rupees Five Hundred Only'), null);
   assert.equal(parseAmount('₹ ५००'), 500);
   assert.equal(parseAmount(42), 42);
