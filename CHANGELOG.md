@@ -6,6 +6,8 @@ heading; [releasing.md](docs/releasing.md) explains the rest.
 
 ## Unreleased
 
+- Preserve leading decimal points in extracted amounts and numbers (for example, ₹.50).
+
 - Flag impossible month-first dates such as February 29, 2023 in document review.
 
 ## 1.0.0
