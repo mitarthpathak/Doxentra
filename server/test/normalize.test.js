@@ -49,6 +49,27 @@ test('parseAmount handles ₹, Rs., lakh grouping and /-', () => {
   assert.equal(parseAmount(42), 42);
 });
 
+test('parseAmount preserves leading decimal points and Rs. punctuation', () => {
+  for (const value of ['.50', '₹.50', 'INR .50', 'Rs .50', 'Rs. .50', '₹.५०']) {
+    assert.equal(parseAmount(value), 0.5, value);
+  }
+  assert.equal(parseAmount('Rs.500'), 500);
+  assert.equal(parseAmount('Rs.500.25'), 500.25);
+  assert.equal(parseAmount('Rs..50'), 0.5);
+  assert.equal(parseAmount('-.50'), -0.5);
+  assert.equal(parseAmount('-₹.50'), -0.5);
+  assert.equal(parseAmount('(.50)'), -0.5);
+});
+
+test('parseNumber preserves leading decimal points and Rs. punctuation', () => {
+  assert.equal(parseNumber('.5'), 0.5);
+  assert.equal(parseNumber('-.5'), -0.5);
+  assert.equal(parseNumber('.५%'), 0.5);
+  assert.equal(parseNumber('Rs.500'), 500);
+  assert.equal(parseNumber('Rs..50'), 0.5);
+  assert.equal(parseNumber('.'), null);
+});
+
 test('parseNumber takes the first number', () => {
   assert.equal(parseNumber('78.5%'), 78.5);
   assert.equal(parseNumber('450 / 500'), 450);
