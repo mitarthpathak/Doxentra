@@ -7,6 +7,7 @@ heading; [releasing.md](docs/releasing.md) explains the rest.
 ## Unreleased
 
 - Amounts written with the minus sign after the currency, such as `₹ -1,250.50`, now stay negative instead of turning into a positive charge.
+- Flag impossible month-first dates such as February 29, 2023 in document review.
 
 ## 1.0.0
 
